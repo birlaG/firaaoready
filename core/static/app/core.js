@@ -165,7 +165,8 @@
   }
   function modal(title, body, opts) {
     opts = opts || {};
-    const d = h('dialog' + (opts.drawer ? '.drawer' : '') + (opts.cls ? '.' + opts.cls : ''), { 'aria-label': title, style: opts.style || null });
+    const cls = opts.cls ? '.' + opts.cls.trim().split(/\s+/).join('.') : '';
+    const d = h('dialog' + (opts.drawer ? '.drawer' : '') + cls, { 'aria-label': title, style: opts.style || null });
     const close = () => { if (d.open) d.close(); d.remove(); };
     d.addEventListener('close', () => d.remove());
     d.addEventListener('click', e => { if (e.target === d) close(); });
