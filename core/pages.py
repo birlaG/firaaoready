@@ -30,12 +30,14 @@ CATEGORY_THEMES = {
 }
 
 
-ASSET_VERSION = "2.6.11"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+OFFLET_BRAND = "#5e35b1"
+ASSET_VERSION = "2.6.12"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 
 
 def shell(request, code=None):
     """Single-page app shell. For /b/<code>/ we inject Open Graph tags so the QR/WhatsApp link shows a proper card."""
     html = (WEB / "app.html").read_text(encoding="utf-8").replace("{{V}}", ASSET_VERSION)
+    html = html.replace("{{BRAND}}", OFFLET_BRAND)
     design = AppAppearance.objects.filter(pk=1).values_list("design", flat=True).first() or "minimal"
     html = html.replace("{{DESIGN}}", escape(design))
     meta = ""
@@ -46,7 +48,7 @@ def shell(request, code=None):
             desc = escape(b.tagline or f"Earn rewards every time you visit {b.name}. Join in 10 seconds.")
             meta = (f'<title>{title}</title><meta property="og:title" content="{title}">'
                     f'<meta property="og:description" content="{desc}"><meta name="description" content="{desc}">'
-                    f'<meta name="theme-color" content="{escape(b.brand_color or "#5e35b1")}">')
+                    f'<meta name="theme-color" content="{escape(b.brand_color or OFFLET_BRAND)}">')
     return HttpResponse(html.replace("<!--META-->", meta), content_type="text/html")
 
 
@@ -84,7 +86,7 @@ def healthz(request):
 
 def manifest(request):
     return JsonResponse({"name": "OFFLet", "short_name": "OFFLet", "start_url": "/app/", "scope": "/",
-        "display": "standalone", "background_color": "#ffffff", "theme_color": "#5e35b1",
+        "display": "standalone", "background_color": "#ffffff", "theme_color": OFFLET_BRAND,
         "description": "Rewards, bookings and repeat customers for local businesses.",
         "icons": [{"src": "/static/app/offlet-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
                   {"src": "/static/app/offlet-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
