@@ -10,6 +10,7 @@ Object.assign(window.FX_HI = window.FX_HI || {}, {
 "If you already submit this bill for a shop reward, it will earn coins automatically. Submit each bill only once.": "यदि आपने यह बिल दुकान के इनाम के लिए पहले ही भेजा है, तो सिक्के अपने-आप मिलेंगे। हर बिल केवल एक बार भेजें।",
 "Collect coins for this purchase": "इस खरीद के सिक्के पाएँ", "Amount on bill": "बिल की राशि",
 "Bill photo": "बिल की फोटो", "Upload a clear photo. Maximum size: 5 MB.": "साफ़ फोटो अपलोड करें। अधिकतम आकार: 5 MB।",
+"Username or mobile number": "यूज़रनेम या मोबाइल नंबर",
 "Use a clear photo, up to 20 MB. It will be optimized before upload.": "20 MB तक की साफ़ फोटो दें। अपलोड से पहले उसका आकार कम किया जाएगा।",
 "Preparing bill photo…": "बिल की फोटो तैयार हो रही है…", "Uploading bill: {n}%": "बिल अपलोड हो रहा है: {n}%",
 "Bill upload progress": "बिल अपलोड की प्रगति",

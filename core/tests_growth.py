@@ -416,7 +416,9 @@ class BookingTests(GrowthBase):
         self.client.post(f"/api/b/{self.code}/staff/", {"name": "Ravi", "mobile": "9100000060", "password": "secret1"}, format="json")
         cust = self.login("9100000055", "customer")
         bid = self.book(cust).data["id"]
-        tok = self.client.post("/api/auth/login/", {"username": "9100000060", "password": "secret1"}).data["token"]
+        login = self.client.post("/api/auth/login/", {"mobile": "9100000060", "password": "secret1"})
+        self.assertEqual(login.status_code, 200, login.data)
+        tok = login.data["token"]
         self.client.credentials(HTTP_AUTHORIZATION="Token " + tok)
         self.assertEqual(len(self.client.get(f"/api/b/{self.code}/bookings/?status=open").data), 1)
         self.assertEqual(self.client.post(f"/api/bookings/{bid}/action/", {"action": "confirm"}, format="json").status_code, 200)

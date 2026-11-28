@@ -31,7 +31,7 @@ CATEGORY_THEMES = {
 
 
 OFFLET_BRAND = "#5e35b1"
-ASSET_VERSION = "2.6.12"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.13"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 
 
 def shell(request, code=None):

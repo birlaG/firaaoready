@@ -751,7 +751,10 @@
       h('div.demo-card', h('div.row.between', h('b', 'Chai Point'), h('span.pill.gold', t('Gold'))), h('div.stamps', [1, 2, 3, 4, 5, 6].map(i => h('div.stamp' + (i <= 4 ? '.on' : '') + (i === 6 ? '.gift' : ''), i <= 4 ? h('span', '✓') : i === 6 ? h('span', '🎁') : null))), h('small', t('2 more visits for a free chai')))), box);
     function draw() {
       const err = h('div.err', { role: 'alert' });
-      const mobile = inp({ type: 'tel', inputmode: 'numeric', autocomplete: 'username', ph: '10-digit mobile number', maxlength: 15 }), pw = inp({ type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', ph: 'Password (6+ characters)' });
+      const mobile = inp(mode === 'login'
+        ? { type: 'text', autocomplete: 'username', ph: 'Username or mobile number', maxlength: 150 }
+        : { type: 'tel', inputmode: 'numeric', autocomplete: 'username', ph: '10-digit mobile number', maxlength: 15 }),
+        pw = inp({ type: 'password', autocomplete: mode === 'login' ? 'current-password' : 'new-password', ph: 'Password (6+ characters)' });
       const name = inp({ autocomplete: 'name', ph: 'Your name' }), agree = h('input', { type: 'checkbox', id: 'agree' });
       const roles = [['customer', '🛍️', 'I am a customer', 'Collect stamps and rewards'], ['owner', '🏪', 'I run a business', 'Bring customers back with rewards'], ['vendor', '🤝', 'I am a partner', 'Earn commission by onboarding shops']];
       const go = h('button.btn.lg.block', { type: 'submit' }, t(mode === 'login' ? 'Log in' : 'Create account'));
@@ -767,7 +770,8 @@
         });
       } },
         mode === 'register' ? h('div.roles', { role: 'radiogroup' }, roles.map(r => h('button.role', { type: 'button', role: 'radio', 'aria-checked': String(r[0] === role), onclick: () => { role = r[0]; draw(); } }, h('span.em', r[1]), h('div', h('b', t(r[2])), h('span', t(r[3])))))) : null,
-        mode === 'register' ? field('Your name', name) : null, field('Mobile number', mobile), field('Password', pw),
+        mode === 'register' ? field('Your name', name) : null,
+        field(mode === 'login' ? 'Username or mobile number' : 'Mobile number', mobile), field('Password', pw),
         mode === 'register' ? h('label.check', agree, h('span', t('I agree to the '), h('a', { href: '/terms/', target: '_blank' }, t('Terms')), ' ', t('and'), ' ', h('a', { href: '/privacy/', target: '_blank' }, t('Privacy Policy')))) : null,
         err, go,
         mode === 'login' ? h('button.btn.ghost', { type: 'button', onclick: forgot }, t('Forgot password')) : null);
