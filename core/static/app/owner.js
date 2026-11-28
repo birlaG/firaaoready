@@ -177,8 +177,14 @@
   /* ---------- Today: the action queue ---------- */
   const typeVal = e => (e.task_type === 'amount' || e.task_type === 'coin_only' ? FX.rupee(e.value) : e.task_type === 'count' ? '×' + FX.num(e.value) : t('Visit'));
   function queueRow(e, onDone) {
-    const review = (action, button, close) => busy(button.currentTarget || button.target, async () => {
-      await api('entries/' + e.id + '/review/', 'POST', { action });
+    const review = (action, button, close, feedback) => busy(button.currentTarget || button.target, async () => {
+      if (feedback) feedback.textContent = '';
+      try { await api('entries/' + e.id + '/review/', 'POST', { action }); }
+      catch (error) {
+        if (!feedback) throw error;
+        feedback.textContent = error.message;
+        return;
+      }
       if (close) close();
       onDone();
       if (action === 'approve') toast(t('Approved: {c}', { c: e.customer || '…' }), false, { label: t('Undo'), fn: async () => { try { await api('entries/' + e.id + '/reverse/', 'POST'); toast(t('Undone')); onDone(); } catch (x) { toast(x.message, true); } } });
@@ -186,11 +192,12 @@
     const act = a => b => review(a, b);
     const showBill = () => {
       let m;
+      const feedback = h('div.err', { role: 'alert' });
       m = modal(t('Purchase bill'), h('div.stack', h('div.center', h('img', {
         src: e.bill_url, alt: t('Customer purchase bill'), style: 'display:block;width:auto;max-width:100%;max-height:52vh;margin:0 auto;object-fit:contain;border-radius:10px'
-      })), h('div.approval-actions',
-        h('button.btn.ghost', { onclick: b => review('reject', b, () => m.close()) }, t('Decline')),
-        h('button.btn', { onclick: b => review('approve', b, () => m.close()) }, t('Approve')))), { style: 'width:min(92vw,640px);max-height:85vh' });
+      })), feedback, h('div.approval-actions',
+        h('button.btn.ghost', { onclick: b => review('reject', b, () => m.close(), feedback) }, t('Decline')),
+        h('button.btn', { onclick: b => review('approve', b, () => m.close(), feedback) }, t('Approve')))), { style: 'width:min(92vw,640px);max-height:85vh' });
     };
     return h('div.approval-card.purchase-approval',
       FX.avatar(e.customer, e.customer_image_url),
