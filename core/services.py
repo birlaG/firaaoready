@@ -133,7 +133,10 @@ def submit_coin_purchase(profile, amount, bill_photo, lat=None, lng=None):
 
 @transaction.atomic
 def review_entry(entry, actor, approve):
-    entry = PurchaseEntry.objects.select_for_update().select_related("profile__business", "task").get(pk=entry.pk)
+    # `task` is nullable, so PostgreSQL must lock only the purchase row.
+    entry = PurchaseEntry.objects.select_for_update(of=("self",)).select_related(
+        "profile__business", "task",
+    ).get(pk=entry.pk)
     if entry.status != "pending":
         raise ValidationError("Entry already reviewed.")
     biz = entry.profile.business
@@ -301,7 +304,9 @@ def _dist_m(lat1, lng1, lat2, lng2):
 
 @transaction.atomic
 def reverse_entry(entry, actor):
-    entry = PurchaseEntry.objects.select_for_update().select_related("profile__business", "task").get(pk=entry.pk)
+    entry = PurchaseEntry.objects.select_for_update(of=("self",)).select_related(
+        "profile__business", "task",
+    ).get(pk=entry.pk)
     biz = entry.profile.business
     if not can_manage(actor, biz):
         raise PermissionDenied()
