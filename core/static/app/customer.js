@@ -532,15 +532,21 @@
     const bill = h('input', { type: 'file', accept: 'image/*', required: true });
     const err = h('div.err', { role: 'alert' });
     const submit = h('button.btn.gold.lg.block', { type: 'button', onclick: e => busy(e.currentTarget, async () => {
-      if (!amount.value || Number(amount.value) <= 0) throw new Error(t('Enter the amount shown on your bill.'));
-      if (!bill.files || !bill.files[0]) throw new Error(t('Bill photo is required.'));
-      if (bill.files[0].size > 5 * 1024 * 1024) throw new Error(t('Bill photos must be 5 MB or smaller.'));
-      const data = new FormData();
-      data.append('amount', amount.value);
-      data.append('bill_photo', bill.files[0]);
-      const pos = await FX.getPos();
-      if (pos) { data.append('lat', pos.latitude); data.append('lng', pos.longitude); }
-      await api('b/' + biz.shop_code + '/coin-purchases/', 'POST', data);
+      err.textContent = '';
+      try {
+        if (!amount.value || Number(amount.value) <= 0) throw new Error(t('Enter the amount shown on your bill.'));
+        if (!bill.files || !bill.files[0]) throw new Error(t('Bill photo is required.'));
+        if (bill.files[0].size > 5 * 1024 * 1024) throw new Error(t('Bill photos must be 5 MB or smaller.'));
+        const data = new FormData();
+        data.append('amount', amount.value);
+        data.append('bill_photo', bill.files[0]);
+        const pos = await FX.getPos();
+        if (pos) { data.append('lat', pos.latitude); data.append('lng', pos.longitude); }
+        await api('b/' + biz.shop_code + '/coin-purchases/', 'POST', data);
+      } catch (error) {
+        err.textContent = error.message;
+        return;
+      }
       m.close();
       toast(t('Bill submitted. Coins are added after the shop verifies it.'));
       await onChange();
