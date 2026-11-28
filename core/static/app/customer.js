@@ -431,7 +431,7 @@
     const q = new URLSearchParams(location.search), isVisit = tk.type === 'visit';
     const cc = inp({ inputmode: 'numeric', maxlength: 6, value: q.get('c') || '', ph: '6-digit counter code', autocomplete: 'one-time-code' });
     const billRequired = biz.require_bill_photo || !!(me.coins && me.coins.enabled);
-    const bill = h('input', { type: 'file', accept: 'image/*', capture: 'environment', required: billRequired });
+    const bill = h('input', { type: 'file', accept: 'image/*', required: billRequired });
     const err = h('div.err', { role: 'alert' });
     const note = h('div.instant');
     const setNote = () => { const fast = cc.value.trim() || me.approval_mode === 'auto'; note.className = 'instant' + (fast ? '' : ' wait'); note.replaceChildren(h('span', fast ? '⚡' : '⏳'), t(fast ? 'This will be approved instantly.' : 'The shop will confirm this shortly.')); };
@@ -529,7 +529,7 @@
   }
   function coinPurchaseSheet(biz, onChange) {
     const amount = inp({ type: 'number', inputmode: 'decimal', min: '0.01', step: '0.01', ph: 'Amount on bill' });
-    const bill = h('input', { type: 'file', accept: 'image/*', capture: 'environment', required: true });
+    const bill = h('input', { type: 'file', accept: 'image/*', required: true });
     const err = h('div.err', { role: 'alert' });
     const submit = h('button.btn.gold.lg.block', { type: 'button', onclick: e => busy(e.currentTarget, async () => {
       if (!amount.value || Number(amount.value) <= 0) throw new Error(t('Enter the amount shown on your bill.'));
@@ -550,7 +550,7 @@
       h('p.muted', t('Add your bill for any purchase; the shop checks it before crediting coins.')),
       field('Amount on bill', amount),
       field('Bill photo', bill, 'Upload a clear photo. Maximum size: 5 MB.'),
-      err, submit), { cls: 'sheet' });
+      err, submit), { cls: 'sheet coin-purchase-sheet' });
     setTimeout(() => amount.focus(), 250);
   }
   function coinPurchaseCard(coins, biz, onChange) {
