@@ -634,12 +634,10 @@
       await onChange();
     }) }, t('Submit bill for coins'));
     const m = modal(t('Collect coins for this purchase'), h('div.stack',
-      h('div.grab'),
       h('p.muted', t('Add your bill for any purchase; the shop checks it before crediting coins.')),
       field('Amount on bill', amount),
       field('Bill photo', bill, 'Use a clear photo, up to 20 MB. It will be optimized before upload.'),
-      progress.el, err, submit), { cls: 'sheet coin-purchase-sheet' });
-    setTimeout(() => amount.focus(), 250);
+      progress.el, err, submit), { cls: 'coin-purchase-modal' });
   }
   function coinPurchaseCard(coins, biz, onChange) {
     if (!coins || !coins.enabled || !biz) return null;
