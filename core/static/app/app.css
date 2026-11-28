@@ -786,6 +786,12 @@ body{font-size:calc(15px * var(--font-scale,1))}
 }
 .coin-purchase-pending .row{gap:8px;flex-wrap:wrap}
 .coin-purchase-pending .num{white-space:nowrap}
+.bill-upload-progress{display:grid;gap:4px}
+.bill-upload-progress[hidden]{display:none}
+.bill-upload-progress progress{width:100%;height:9px;overflow:hidden;border:0;border-radius:99px;background:#eeeaf5;accent-color:var(--brand)}
+.bill-upload-progress progress::-webkit-progress-bar{border-radius:99px;background:#eeeaf5}
+.bill-upload-progress progress::-webkit-progress-value{border-radius:99px;background:var(--brand)}
+.bill-upload-progress progress::-moz-progress-bar{border-radius:99px;background:var(--brand)}
 .invite-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .invite-stats .kpi{padding:10px 8px;text-align:center}
 .invite-stats .kpi .v{font-size:calc(24px * var(--font-scale,.8))}

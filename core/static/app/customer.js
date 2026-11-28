@@ -4,6 +4,73 @@
   const { h, t, api, S, field, inp, sel, pill, empty, avatar, stampRow, tierPill, toast, modal, busy } = Object.assign({}, FX, { t: FX.t, S: FX.S });
   const R = FX.routes.customer;
   const TYPE_HINT = { count: 'How many?', amount: 'Bill amount (₹)', visit: 'Visit' };
+  const MAX_BILL_SOURCE_SIZE = 20 * 1024 * 1024;
+  const MAX_BILL_UPLOAD_SIZE = 5 * 1024 * 1024;
+  function billProgress() {
+    const bar = h('progress', { max: 100, value: 0, 'aria-label': t('Bill upload progress') });
+    const label = h('small.muted', t('Preparing bill photo…'));
+    const el = h('div.bill-upload-progress', { hidden: true }, bar, label);
+    return {
+      el,
+      start() { el.hidden = false; bar.value = 0; label.textContent = t('Preparing bill photo…'); },
+      update(fraction) {
+        const percent = Math.max(0, Math.min(100, Math.round(fraction * 100)));
+        bar.value = percent;
+        label.textContent = percent === 100
+          ? t('Upload complete. Waiting for confirmation…')
+          : t('Uploading bill: {n}%', { n: percent });
+      }
+    };
+  }
+  async function decodeBillImage(file) {
+    if (typeof window.createImageBitmap === 'function') {
+      try {
+        const bitmap = await window.createImageBitmap(file);
+        return { image: bitmap, dispose: () => bitmap.close() };
+      } catch { /* Fall back to the browser image decoder. */ }
+    }
+    const url = URL.createObjectURL(file), image = new Image();
+    try {
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+        image.src = url;
+      });
+      return { image, dispose: () => URL.revokeObjectURL(url) };
+    } catch (error) {
+      URL.revokeObjectURL(url);
+      throw new Error(t('Could not read this image. Choose a JPEG, PNG or WebP photo.'));
+    }
+  }
+  async function prepareBillImage(file) {
+    if (file.size > MAX_BILL_SOURCE_SIZE) throw new Error(t('Bill photos must be 20 MB or smaller.'));
+    const decoded = await decodeBillImage(file);
+    try {
+      const { image } = decoded;
+      const width = image.width || image.naturalWidth, height = image.height || image.naturalHeight;
+      if (!width || !height) throw new Error(t('Could not read this image. Choose a JPEG, PNG or WebP photo.'));
+      const scale = Math.min(1, 2000 / Math.max(width, height));
+      if (file.size <= 768 * 1024 && scale === 1 && ['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) return file;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) throw new Error(t('Could not prepare this bill photo. Please try another image.'));
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const encode = quality => new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
+      let blob = await encode(0.84);
+      if (blob && blob.size > MAX_BILL_UPLOAD_SIZE) blob = await encode(0.68);
+      if (!blob || blob.size > MAX_BILL_UPLOAD_SIZE) {
+        throw new Error(t('Could not reduce this bill photo enough. Please choose a smaller image.'));
+      }
+      const name = (file.name.replace(/\.[^.]+$/, '') || 'bill') + '.jpg';
+      return new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified });
+    } finally {
+      decoded.dispose();
+    }
+  }
   const SOCIALS = [
     ['instagram_url', 'Instagram', 'instagram'],
     ['facebook_url', 'Facebook', 'facebook'],
@@ -432,6 +499,7 @@
     const cc = inp({ inputmode: 'numeric', maxlength: 6, value: q.get('c') || '', ph: '6-digit counter code', autocomplete: 'one-time-code' });
     const billRequired = biz.require_bill_photo || !!(me.coins && me.coins.enabled);
     const bill = h('input', { type: 'file', accept: 'image/*', required: billRequired });
+    const progress = billProgress();
     const err = h('div.err', { role: 'alert' });
     const note = h('div.instant');
     const setNote = () => { const fast = cc.value.trim() || me.approval_mode === 'auto'; note.className = 'instant' + (fast ? '' : ' wait'); note.replaceChildren(h('span', fast ? '⚡' : '⏳'), t(fast ? 'This will be approved instantly.' : 'The shop will confirm this shortly.')); };
@@ -450,22 +518,34 @@
     }
     const go = h('button.claim', { type: 'button', onclick: () => busy(go, async () => {
       err.textContent = '';
-      const fd = new FormData();
-      fd.append('task', tk.task_id); fd.append('value', val ? val.value : '1');
-      if (cc.value.trim()) fd.append('counter_code', cc.value.trim());
-      if (bill && bill.files[0]) fd.append('bill_photo', bill.files[0]);
-      const pos = await FX.getPos(); if (pos) { fd.append('lat', pos.latitude); fd.append('lng', pos.longitude); }
+      const photo = bill.files[0];
+      let result;
       try {
-        const r = await api('entries/', 'POST', fd); m.close();
-        const fresh = await api('me/shop/' + biz.shop_code + '/');
-        await afterEntry(biz, fresh, seen, r.status, me);
-      } catch (x) { err.textContent = x.message; FX.haptic([30, 40, 30]); }
+        const fd = new FormData();
+        fd.append('task', tk.task_id); fd.append('value', val ? val.value : '1');
+        if (cc.value.trim()) fd.append('counter_code', cc.value.trim());
+        if (photo) {
+          progress.start();
+          fd.append('bill_photo', await prepareBillImage(photo));
+          progress.update(0);
+        }
+        const pos = await FX.getPos(); if (pos) { fd.append('lat', pos.latitude); fd.append('lng', pos.longitude); }
+        result = await api('entries/', 'POST', fd, photo ? fraction => progress.update(fraction) : null);
+      } catch (error) {
+        err.textContent = error.message;
+        FX.haptic([30, 40, 30]);
+        return;
+      }
+      m.close();
+      const fresh = await api('me/shop/' + biz.shop_code + '/');
+      await afterEntry(biz, fresh, seen, result.status, me);
     }) }, h('span', '✓'), t(isVisit ? 'Confirm check-in' : 'Confirm'));
     const m = modal(tk.title, h('div.stack', h('div.grab'),
       tk.rewards[0] ? h('div.row', h('span', { style: 'font-size:calc(22px * var(--font-scale, .8))' }, '🎁'), h('small.muted', t('Reward: {r}', { r: tk.rewards[0].title }))) : null,
       isVisit ? h('p.muted', t('Records one visit.')) : [h('div.field', h('span', t(TYPE_HINT[tk.type])), val._wrap), quick],
       field('Counter code', cc, 'Optional. Scan the QR at the counter for instant approval.'),
-      field(billRequired ? 'Bill photo (required)' : 'Bill photo (optional)', bill), note, err, go), { cls: 'sheet' });
+      field(billRequired ? 'Bill photo (required)' : 'Bill photo (optional)', bill, 'Use a clear photo, up to 20 MB. It will be optimized before upload.'),
+      progress.el, note, err, go), { cls: 'sheet' });
     if (val) setTimeout(() => val.focus && val.focus(), 250);
   }
 
@@ -530,19 +610,21 @@
   function coinPurchaseSheet(biz, onChange) {
     const amount = inp({ type: 'number', inputmode: 'decimal', min: '0.01', step: '0.01', ph: 'Amount on bill' });
     const bill = h('input', { type: 'file', accept: 'image/*', required: true });
+    const progress = billProgress();
     const err = h('div.err', { role: 'alert' });
     const submit = h('button.btn.gold.lg.block', { type: 'button', onclick: e => busy(e.currentTarget, async () => {
       err.textContent = '';
       try {
         if (!amount.value || Number(amount.value) <= 0) throw new Error(t('Enter the amount shown on your bill.'));
         if (!bill.files || !bill.files[0]) throw new Error(t('Bill photo is required.'));
-        if (bill.files[0].size > 5 * 1024 * 1024) throw new Error(t('Bill photos must be 5 MB or smaller.'));
+        progress.start();
         const data = new FormData();
         data.append('amount', amount.value);
-        data.append('bill_photo', bill.files[0]);
+        data.append('bill_photo', await prepareBillImage(bill.files[0]));
+        progress.update(0);
         const pos = await FX.getPos();
         if (pos) { data.append('lat', pos.latitude); data.append('lng', pos.longitude); }
-        await api('b/' + biz.shop_code + '/coin-purchases/', 'POST', data);
+        await api('b/' + biz.shop_code + '/coin-purchases/', 'POST', data, fraction => progress.update(fraction));
       } catch (error) {
         err.textContent = error.message;
         return;
@@ -555,8 +637,8 @@
       h('div.grab'),
       h('p.muted', t('Add your bill for any purchase; the shop checks it before crediting coins.')),
       field('Amount on bill', amount),
-      field('Bill photo', bill, 'Upload a clear photo. Maximum size: 5 MB.'),
-      err, submit), { cls: 'sheet coin-purchase-sheet' });
+      field('Bill photo', bill, 'Use a clear photo, up to 20 MB. It will be optimized before upload.'),
+      progress.el, err, submit), { cls: 'sheet coin-purchase-sheet' });
     setTimeout(() => amount.focus(), 250);
   }
   function coinPurchaseCard(coins, biz, onChange) {
@@ -671,6 +753,7 @@
   }
   function historyTab(biz, me) {
     return h('div.card', me.entries.length ? me.entries.map(e => h('div.li', h('div.grow', h('b', e.task_title), h('div.small.muted', FX.fmtDT(e.created_at))),
+      e.bill_url ? h('a.btn.ghost.sm', { href: e.bill_url, target: '_blank', rel: 'noopener noreferrer' }, t('View bill')) : null,
       e.multiplier > 1 ? pill(e.multiplier + 'x', 'warn') : null,
       e.status === 'approved' && !e.rated ? h('button.btn.ghost.sm', { onclick: () => rateModal({ entry: e.id }) }, '★ ' + t('Rate')) : null,
       pill(t(e.status === 'approved' ? 'Approved' : e.status === 'pending' ? 'Waiting' : e.status === 'rejected' ? 'Declined' : 'Reversed'), e.status === 'approved' ? 'ok' : e.status === 'pending' ? 'warn' : 'bad'))) : empty('No activity yet'));

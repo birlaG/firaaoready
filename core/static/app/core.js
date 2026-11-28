@@ -88,7 +88,13 @@
     if (j.detail) return errText(j.detail);
     return Object.entries(j).map(([k, v]) => (k === 'non_field_errors' ? '' : k + ': ') + errText(v)).join(' ');
   }
-  async function api(path, method, body) {
+  function apiResult(status, j) {
+    if (status === 204) return null;
+    if (status === 401 && S.token) { FX.signOut(); throw new Error(t('Please log in again.')); }
+    if (status < 200 || status >= 300) throw new Error(FX.tr(errText(j)) || t('Something went wrong. Please try again.'));
+    return j;
+  }
+  async function api(path, method, body, onUploadProgress) {
     const headers = {};
     if (S.token) headers.Authorization = 'Token ' + S.token;
     let data;
@@ -97,15 +103,30 @@
     const requestMethod = method || 'GET';
     const url = new URL('/api/' + path, location.origin);
     if (requestMethod.toUpperCase() === 'GET') url.searchParams.set('_offlet', Date.now().toString());
+    if (data instanceof FormData && onUploadProgress) {
+      return new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open(requestMethod, url.toString(), true);
+        for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+        xhr.upload.addEventListener('progress', event => {
+          if (event.lengthComputable) onUploadProgress(event.loaded / event.total);
+        });
+        xhr.addEventListener('load', () => {
+          let j = null;
+          try { j = JSON.parse(xhr.responseText); } catch (e) { /* non-JSON response */ }
+          try { resolve(apiResult(xhr.status, j)); } catch (e) { reject(e); }
+        });
+        xhr.addEventListener('error', () => reject(new Error(t('No internet connection. Please try again.'))));
+        xhr.addEventListener('abort', () => reject(new Error(t('Upload cancelled.'))));
+        xhr.send(data);
+      });
+    }
     let r;
     try { r = await fetch(url, { method: requestMethod, headers, body: data, cache: 'no-store' }); }
     catch (e) { throw new Error(t('No internet connection. Please try again.')); }
-    if (r.status === 204) return null;
     let j = null;
     try { j = await r.json(); } catch (e) { /* non-JSON */ }
-    if (r.status === 401 && S.token) { FX.signOut(); throw new Error(t('Please log in again.')); }
-    if (!r.ok) throw new Error(FX.tr(errText(j)) || t('Something went wrong. Please try again.'));
-    return j;
+    return apiResult(r.status, j);
   }
   FX.api = api;
 

@@ -332,7 +332,8 @@ def my_shops(request):
                          "task_title": e.task.title if e.task_id else "Coin purchase",
                          "task_type": e.task.type if e.task_id else "coin_only",
                          "value": e.value, "status": e.status,
-                         "created_at": e.created_at, "reviewed_at": e.reviewed_at}
+                         "created_at": e.created_at, "reviewed_at": e.reviewed_at,
+                         "bill_url": e.bill_photo.url if e.bill_photo else ""}
                         for e in entries[:10]],
         })
     return Response(out)

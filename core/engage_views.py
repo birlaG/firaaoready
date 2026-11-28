@@ -122,7 +122,8 @@ def customer_shop(request, code):
                      "task_type": e.task.type if e.task_id else "coin_only", "value": str(e.value),
                      "credited": str(e.credited_value if e.credited_value is not None else e.value),
                      "multiplier": e.multiplier, "status": e.status, "created_at": e.created_at,
-                     "rated": hasattr(e, "feedback")} for e in entries[:15]],
+                     "rated": hasattr(e, "feedback"), "bill_url": e.bill_photo.url if e.bill_photo else ""}
+                    for e in entries[:15]],
         "bookings": BookingSerializer(recent_bookings, many=True).data,
         "referral_code": code_, "referral_url": f"{settings.BASE_URL}/b/{biz.shop_code}/?ref={code_}",
         "referral_reward": next((r.title for r in biz.perk_rewards.filter(trigger="referral")[:1]), ""),
@@ -339,7 +340,8 @@ def customer_detail(request, code, pid):
         "rewards": st["rewards"][:10], "tasks": st["tasks"],
         "entries": [{"id": e.id, "task_title": e.task.title if e.task_id else "Coin purchase",
                      "value": str(e.value), "status": e.status,
-                     "created_at": e.created_at, "multiplier": e.multiplier}
+                     "created_at": e.created_at, "multiplier": e.multiplier,
+                     "bill_url": e.bill_photo.url if e.bill_photo else ""}
                     for e in p.entries.select_related("task").order_by("-created_at")[:15]],
         "ratings": FeedbackSerializer(p.feedback.order_by("-created_at")[:5], many=True).data,
         "referred": p.referred.count(),

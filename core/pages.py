@@ -30,7 +30,7 @@ CATEGORY_THEMES = {
 }
 
 
-ASSET_VERSION = "2.6.10"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.11"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 
 
 def shell(request, code=None):
