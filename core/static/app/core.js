@@ -52,6 +52,7 @@
     star: '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 16.800 6.600 19.700l1.100-6.100L3.200 9.400l6.100-.8z"/>',
     scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
     pie: '<path d="M12 3v9h9a9 9 0 1 1-9-9z"/>',
+    palette: '<path d="M12 3a9 9 0 1 0 0 18h1.2a1.8 1.8 0 0 0 1.3-3.1 1.8 1.8 0 0 1 1.3-3.1H18a3 3 0 0 0 3-3c0-4.9-4-8.8-9-8.8z"/><circle cx="7.5" cy="10" r=".8"/><circle cx="10" cy="6.8" r=".8"/><circle cx="14" cy="7" r=".8"/>',
     out: '<path d="M10 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h5M15 8l4 4-4 4M19 12H9"/>'
   };
   const ico = n => { const s = h('span'); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; return s.firstChild; };
@@ -411,6 +412,17 @@
     { id: 'medium', scale: 1, label: 'Medium' },
     { id: 'large', scale: 1.1, label: 'Large' }
   ];
+  const DESIGN_IDS = ['minimal', 'aurora', 'brutal', 'midnight', 'organic'];
+  FX.applyDesign = design => {
+    if (!DESIGN_IDS.includes(design)) throw new Error(t('Choose a valid interface design.'));
+    document.documentElement.dataset.design = design;
+  };
+  FX.refreshDesign = async () => {
+    const appearance = await api('app/appearance/');
+    FX.applyDesign(appearance.design);
+    return appearance;
+  };
+  setInterval(() => FX.refreshDesign().catch(e => console.error('Global interface design sync failed:', e)), 60000);
   const applyTextSize = id => {
     const size = TEXT_SIZES.find(x => x.id === id) || TEXT_SIZES[2];
     document.documentElement.style.setProperty('--font-scale', size.scale);
@@ -466,11 +478,16 @@
   function layout() {
     const root = $('#root');
     const shopSwitch = S.role === 'owner' && S.shops.length > 1 ? sel(S.shops.map(s => [s.shop_code, s.name]), S.biz && S.biz.shop_code, { 'aria-label': t('Switch shop'), onchange: e => { localStorage.fx_biz = e.target.value; S.biz = S.shops.find(s => s.shop_code === e.target.value); FX.render(); } }) : null;
+    const designTool = S.user && S.user.is_superuser ? h('button.iconbtn', {
+      type: 'button', 'aria-label': t('Global interface design'), title: t('Global interface design'),
+      onclick: FX.openDesignSettings
+    }, ico('palette')) : null;
     root.replaceChildren(h('div.app',
       h('aside.side', h('a.logo', { href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'OFFLet'), h('nav', { style: 'display:grid;gap:2px' }), h('div.grow'),
         h('button.nav', { onclick: FX.signOut }, ico('out'), t('Log out'))),
       h('div', h('header.top', h('a.logo', { href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'OFFLet'), shopSwitch, h('div.grow'),
         h('button.btn.ghost.sm', { onclick: () => { FX.setLang(FX.lang === 'hi' ? 'en' : 'hi'); FX.start(true); } }, FX.lang === 'hi' ? 'English' : 'हिन्दी'),
+        designTool,
         h('button.iconbtn', { 'aria-label': t('Text size'), onclick: FX.cycleTextSize, style: 'font-weight:800;font-size:calc(13px * var(--font-scale, .8))' }, 'Aa'),
         h('button.iconbtn', { 'aria-label': t('Notifications'), onclick: FX.inbox }, ico('bell'), h('span.dot#bellDot', { hidden: true }))),
         h('main#view')),
@@ -625,6 +642,44 @@
   window.addEventListener('hashchange', () => { if (S.token && $('#view')) FX.render(); });
   FX.go = p => { location.hash = '#/' + p; };
 
+  async function designPicker() {
+    const appearance = await api('app/appearance/');
+    let panel = null;
+    const design = h('select', {
+      'aria-label': t('Global interface design'),
+      onchange: e => {
+        FX.applyDesign(e.target.value);
+        panel.querySelectorAll('.design-swatch').forEach(swatch =>
+          swatch.setAttribute('aria-pressed', String(swatch.dataset.design === e.target.value)));
+      }
+    }, Object.entries(appearance.designs).map(([id, label]) => h('option', { value: id, selected: id === appearance.design }, t(label))));
+    panel = h('div.card.stack.design-admin',
+      h('p.small.muted', t('Preview a design here, then publish it for every customer, owner, staff member and partner.')),
+      field('Choose a design', design),
+      h('div.design-swatches', Object.entries(appearance.designs).map(([id, label]) =>
+        h('button.design-swatch', {
+          type: 'button', 'data-design': id, 'aria-label': t(label),
+          'aria-pressed': String(id === appearance.design),
+          onclick: () => { design.value = id; design.dispatchEvent(new Event('change')); }
+        }, h('span.design-swatch-colors', h('i'), h('i'), h('i')), h('span', t(label))))),
+      h('button.btn', { onclick: e => busy(e.target, async () => {
+        await api('app/appearance/', 'PATCH', { design: design.value });
+        FX.applyDesign(design.value);
+        panel.querySelectorAll('.design-swatch').forEach(swatch =>
+          swatch.setAttribute('aria-pressed', String(swatch.dataset.design === design.value)));
+        toast(t('Global design updated for all users.'));
+      }) }, t('Publish for everyone')));
+    return panel;
+  }
+  FX.openDesignSettings = async () => {
+    if (!S.user || !S.user.is_superuser) {
+      toast(t('Superuser access required.'), true);
+      return;
+    }
+    try { modal(t('Global interface design'), await designPicker()); }
+    catch (e) { toast(e.message, true); }
+  };
+
   /* ---------------- session ---------------- */
   FX.signOut = async function () {
     try { if (S.token) await fetch('/api/auth/logout/', { method: 'POST', headers: { Authorization: 'Token ' + S.token } }); } catch (e) { /* ignore */ }
@@ -646,6 +701,7 @@
   };
   FX.start = async function (soft) {
     document.documentElement.lang = FX.lang;
+    try { await FX.refreshDesign(); } catch (e) { toast(e.message, true); }
     const rd = new URLSearchParams(location.search).get('redeem');
     if (rd && /^[0-9a-z]{4,12}$/i.test(rd)) sessionStorage.fx_redeem = rd.toUpperCase();
     const shopCode = (/^\/b\/([^/]+)/.exec(location.pathname) || [])[1];
@@ -732,7 +788,9 @@
     const hidden = S.role === 'customer' ? await api('me/shops/hidden/') : [];
     const old = inp({ type: 'password', autocomplete: 'current-password' }), nw = inp({ type: 'password', autocomplete: 'new-password' });
     const photo = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; const fd = new FormData(); fd.append('profile_image', f); try { await api('me/profile-image/', 'PATCH', fd); toast(t('Photo updated')); FX.render(true); } catch (x) { toast(x.message, true); } } });
+    const designCard = me.is_superuser ? await designPicker() : null;
     return h('div.stack.l', h('h1', t('Account')),
+      designCard ? h('div.card.stack', h('h3', t('Global interface design')), designCard) : null,
       h('div.card.stack', h('div.row', avatar(me.name, img), h('div.grow', h('b', me.name || t('Add your name')), h('div.muted.small', me.mobile)), h('button.btn.ghost.sm', { onclick: () => photo.click() }, t('Change photo')), photo),
         field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => { await api('me/profile/', 'PATCH', { name: name.value }); S.user = null; toast(t('Saved')); }) }, t('Save name'))),
       h('div.card.stack', h('h3', t('Password recovery')), h('p.small.muted', t('Add a verified email to receive password-reset codes when SMS is unavailable.')),

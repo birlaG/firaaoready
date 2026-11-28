@@ -148,8 +148,8 @@ cd /srv/firaao/looprewards
 bash ./deploy/backup.sh
 sudo systemctl disable --now firaao.service firaao-daily.timer
 sudo systemctl stop firaao-daily.service
-git fetch origin main
-git merge --ff-only origin/main
+git fetch origin firaao-deploy
+git merge --ff-only origin/firaao-deploy
 ```
 
 Rename the app directory and update `.env` in the moved checkout. Keep the existing secret values and database password; change only the domain, media path, database name, and database user to the new values:
@@ -259,14 +259,14 @@ Before public launch, test the full owner/shop/customer/purchase/reward flows, m
 
 ## 8. Push code updates and upgrade OFFLet
 
-On your development computer, run tests and commit the reviewed code/migrations, then push to the Git branch used for deployment (default `main`):
+On your development computer, run tests and commit the reviewed code/migrations, then push to the Git branch used for deployment (default `firaao-deploy`):
 
 ```bash
 python manage.py test
 git status --short
 git add <reviewed-files-and-migrations>
 git commit -m "Describe the update"
-git push origin main
+git push origin firaao-deploy
 ```
 
 On the VPS, each upgrade is one command:
@@ -277,7 +277,9 @@ cd /srv/offlet/offlet
 bash ./deploy/deploy.sh
 ```
 
-The script refuses a dirty checkout, takes a PostgreSQL+media backup first, fast-forwards from `origin/main`, installs updated Python requirements, checks settings, applies migrations, collects static files, restarts OFFLet, and checks `/healthz`. If an upgrade fails, it restores the prior code and restarts the previous app version; it does not reverse database migrations. Use additive, backward-compatible migrations.
+The script refuses a dirty checkout, takes a PostgreSQL+media backup first, fast-forwards from `origin/firaao-deploy` (override with `BRANCH` in `.env`), installs updated Python requirements, checks settings, applies migrations, collects static files, restarts OFFLet, and checks `/healthz`. If an upgrade fails, it restores the prior code and restarts the previous app version; it does not reverse database migrations. Use additive, backward-compatible migrations.
+
+The global interface design is stored in the database. After this release is deployed, a superuser can sign in to OFFLet, open **Account**, choose a preset, and publish it for all users. The deploy script runs migration `0028_appappearance` automatically; no manual database edit is needed.
 
 Manual code rollback to the last successfully deployed revision:
 

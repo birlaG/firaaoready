@@ -5,7 +5,7 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
-from .models import Business, Vendor
+from .models import AppAppearance, Business, Vendor
 
 WEB = Path(__file__).parent / "web"
 SIZES = {"a6": ("105mm 148mm", 1), "a5": ("148mm 210mm", 1), "a4": ("210mm 297mm", 1),
@@ -30,12 +30,14 @@ CATEGORY_THEMES = {
 }
 
 
-ASSET_VERSION = "2.6.6"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.7"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 
 
 def shell(request, code=None):
     """Single-page app shell. For /b/<code>/ we inject Open Graph tags so the QR/WhatsApp link shows a proper card."""
     html = (WEB / "app.html").read_text(encoding="utf-8").replace("{{V}}", ASSET_VERSION)
+    design = AppAppearance.objects.filter(pk=1).values_list("design", flat=True).first() or "minimal"
+    html = html.replace("{{DESIGN}}", escape(design))
     meta = ""
     if code:
         b = Business.objects.filter(shop_code=code).first()

@@ -17,12 +17,30 @@ from rest_framework.response import Response
 from . import services
 from decimal import Decimal, InvalidOperation
 from django.db.models import Q
-from .models import (AuditLog, Business, CustomerProfile, OtpCode, Payment, Program, PurchaseEntry, Reward, RewardGrant,
-                     Subscription, Task, TaskProgress, User, Vendor)
+from .models import (AppAppearance, AuditLog, Business, CustomerProfile, OtpCode, Payment, Program, PurchaseEntry,
+                     Reward, RewardGrant, Subscription, Task, TaskProgress, User, Vendor)
 from .notify import announce_shop_customers, notify, push
 from .serializers import BusinessSerializer, EntrySerializer, ProfileImageSerializer
 
 log = logging.getLogger(__name__)
+
+
+@api_view(["GET", "PATCH"])
+@permission_classes([AllowAny])
+def app_appearance(request):
+    if request.method == "PATCH":
+        if not request.user.is_authenticated or not request.user.is_superuser:
+            raise PermissionDenied("Superuser access required.")
+        design = request.data.get("design")
+        if not isinstance(design, str) or design not in dict(AppAppearance.DESIGNS):
+            raise ValidationError({"design": "Choose a valid interface design."})
+        appearance, _ = AppAppearance.objects.get_or_create(pk=1)
+        appearance.design = design
+        appearance.save(update_fields=["design", "updated_at"])
+    else:
+        appearance = AppAppearance.objects.filter(pk=1).first()
+    return Response({"design": appearance.design if appearance else "minimal",
+                     "designs": dict(AppAppearance.DESIGNS)})
 
 
 @api_view(["PATCH"])

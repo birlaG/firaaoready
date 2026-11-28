@@ -6,7 +6,7 @@ set -a
 . ./.env
 set +a
 
-BRANCH="${BRANCH:-main}"
+BRANCH="${BRANCH:-firaao-deploy}"
 SERVICE="${SERVICE:-offlet}"
 APP_BIND_PORT="${APP_BIND_PORT:-18080}"
 PREVIOUS="$(git rev-parse HEAD)"

@@ -373,6 +373,19 @@ class BusinessReferralSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class AppAppearance(models.Model):
+    DESIGNS = [
+        ("minimal", "Modern minimal"),
+        ("aurora", "Aurora glass"),
+        ("brutal", "Neo-brutal pop"),
+        ("midnight", "Midnight luxe"),
+        ("organic", "Organic editorial"),
+    ]
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    design = models.CharField(max_length=16, choices=DESIGNS, default="minimal")
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class GatewayPlan(models.Model):
     """A Razorpay plan OFFLet created itself, so AutoPay works with only the API keys (no copying plan IDs by hand).
     A new row replaces the old one if the price in settings changes."""

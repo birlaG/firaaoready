@@ -35,6 +35,7 @@ urlpatterns = [
     path("vendor/apply/", vd.apply), path("vendor/dashboard/", vd.dashboard), path("vendor/profile/", vd.profile),
     path("vendor/assist/", vd.assist), path("vendor/kit/", vd.kit), path("vendor/statement/", vd.statement), path("vendor/wallet/", vd.wallet),
     path("auth/change-password/", vd.change_password),
+    path("app/appearance/", ex.app_appearance),
     path("b/<str:code>/settings/", ex.business_settings), path("programs/<int:pk>/", ex.program_update),
     path("tasks/<int:pk>/", ex.task_update), path("entries/<int:pk>/reverse/", ex.reverse), path("owner/recent/", ex.recent),
     path("b/<str:code>/customers/<int:pid>/block/", ex.block), path("b/<str:code>/broadcast/", ex.broadcast),

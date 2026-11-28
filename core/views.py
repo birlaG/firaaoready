@@ -405,6 +405,7 @@ def profile(request):
     return Response({
         "name": user.first_name, "mobile": user.username, "role": user.role,
         "email": user.email, "email_verified": user.email_verified,
+        "is_superuser": user.is_superuser,
     })
 
 
