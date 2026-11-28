@@ -435,9 +435,19 @@
     { id: 'large', scale: 1.1, label: 'Large' }
   ];
   const DESIGN_IDS = ['minimal', 'aurora', 'brutal', 'midnight', 'organic'];
+  FX.designIcon = design => '/icon.svg?design=' + encodeURIComponent(design || document.documentElement.dataset.design || 'minimal');
+  FX.brandColor = () => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5e35b1';
   FX.applyDesign = design => {
     if (!DESIGN_IDS.includes(design)) throw new Error(t('Choose a valid interface design.'));
     document.documentElement.dataset.design = design;
+    const iconUrl = FX.designIcon(design);
+    document.querySelectorAll('img[src^="/icon.svg"]').forEach(image => { image.src = iconUrl; });
+    const icon = document.querySelector('link[rel="icon"]');
+    if (icon) icon.href = iconUrl;
+    const manifest = document.querySelector('link[rel="manifest"]');
+    if (manifest) manifest.href = '/manifest.json?design=' + encodeURIComponent(design);
+    const themeColor = document.querySelector('meta[name="theme-color"]');
+    if (themeColor) themeColor.content = FX.brandColor();
   };
   FX.refreshDesign = async () => {
     const appearance = await api('app/appearance/');
@@ -505,9 +515,9 @@
       onclick: FX.openDesignSettings
     }, ico('palette')) : null;
     root.replaceChildren(h('div.app',
-      h('aside.side', h('a.logo', { href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'OFFLet'), h('nav', { style: 'display:grid;gap:2px' }), h('div.grow'),
+      h('aside.side', h('a.logo', { href: '#/' }, h('img', { src: FX.designIcon(), alt: '' }), 'OFFLet'), h('nav', { style: 'display:grid;gap:2px' }), h('div.grow'),
         h('button.nav', { onclick: FX.signOut }, ico('out'), t('Log out'))),
-      h('div', h('header.top', h('a.logo', { href: '#/' }, h('img', { src: '/icon.svg', alt: '' }), 'OFFLet'), shopSwitch, h('div.grow'),
+      h('div', h('header.top', h('a.logo', { href: '#/' }, h('img', { src: FX.designIcon(), alt: '' }), 'OFFLet'), shopSwitch, h('div.grow'),
         h('button.btn.ghost.sm', { onclick: () => { FX.setLang(FX.lang === 'hi' ? 'en' : 'hi'); FX.start(true); } }, FX.lang === 'hi' ? 'English' : 'हिन्दी'),
         designTool,
         h('button.iconbtn', { 'aria-label': t('Text size'), onclick: FX.cycleTextSize, style: 'font-weight:800;font-size:calc(13px * var(--font-scale, .8))' }, 'Aa'),
@@ -745,7 +755,7 @@
     if (vref) localStorage.ref = vref;
     let mode = o.mode || (vref ? 'register' : 'login'), role = o.role || (vref ? 'owner' : 'customer');
     const box = h('div.form');
-    const wrap = h('div.auth', h('section.hero', h('a.logo', { href: '/app/', style: 'color:#fff' }, h('img', { src: '/icon.svg', alt: '' }), 'OFFLet'),
+    const wrap = h('div.auth', h('section.hero', h('a.logo', { href: '/app/', style: 'color:#fff' }, h('img', { src: FX.designIcon(), alt: '' }), 'OFFLet'),
       h('h1', t('Give customers a reason to come back.')),
       h('p', t('Loyalty rewards and bookings for local businesses. Customers scan a QR code. No app needed.')),
       h('div.demo-card', h('div.row.between', h('b', 'Chai Point'), h('span.pill.gold', t('Gold'))), h('div.stamps', [1, 2, 3, 4, 5, 6].map(i => h('div.stamp' + (i <= 4 ? '.on' : '') + (i === 6 ? '.gift' : ''), i <= 4 ? h('span', '✓') : i === 6 ? h('span', '🎁') : null))), h('small', t('2 more visits for a free chai')))), box);

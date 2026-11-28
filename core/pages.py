@@ -31,14 +31,32 @@ CATEGORY_THEMES = {
 
 
 OFFLET_BRAND = "#5e35b1"
-ASSET_VERSION = "2.6.14"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+DESIGN_BRANDING = {
+    "minimal": {"brand": OFFLET_BRAND, "background": "#f7f6f9", "icon_start": "#7a4bd1",
+                "icon_end": "#3f2380", "icon_accent": "#ffb020"},
+    "aurora": {"brand": "#6654d9", "background": "#f4f2fb", "icon_start": "#a7a0ff",
+               "icon_end": "#423391", "icon_accent": "#72cbb6"},
+    "brutal": {"brand": "#b33a20", "background": "#fff9e8", "icon_start": "#ff5c35",
+               "icon_end": "#8d2d19", "icon_accent": "#ffd642"},
+    "midnight": {"brand": "#ad9bff", "background": "#11101b", "icon_start": "#6b56c5",
+                 "icon_end": "#1c1a2a", "icon_accent": "#f3c86b"},
+    "organic": {"brand": "#47785b", "background": "#f5f7ef", "icon_start": "#79a985",
+                "icon_end": "#345a43", "icon_accent": "#d8a84e"},
+}
+ASSET_VERSION = "2.6.15"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+
+
+def _active_design():
+    design = AppAppearance.objects.filter(pk=1).values_list("design", flat=True).first()
+    return design if design in DESIGN_BRANDING else "minimal"
 
 
 def shell(request, code=None):
     """Single-page app shell. For /b/<code>/ we inject Open Graph tags so the QR/WhatsApp link shows a proper card."""
+    design = _active_design()
+    palette = DESIGN_BRANDING[design]
     html = (WEB / "app.html").read_text(encoding="utf-8").replace("{{V}}", ASSET_VERSION)
-    html = html.replace("{{BRAND}}", OFFLET_BRAND)
-    design = AppAppearance.objects.filter(pk=1).values_list("design", flat=True).first() or "minimal"
+    html = html.replace("{{BRAND}}", palette["brand"])
     html = html.replace("{{DESIGN}}", escape(design))
     meta = ""
     if code:
@@ -85,14 +103,17 @@ def healthz(request):
 
 
 def manifest(request):
-    return JsonResponse({"name": "OFFLet", "short_name": "OFFLet", "start_url": "/app/", "scope": "/",
-        "display": "standalone", "background_color": "#ffffff", "theme_color": OFFLET_BRAND,
+    requested_design = request.GET.get("design")
+    design = requested_design if requested_design in DESIGN_BRANDING else _active_design()
+    palette = DESIGN_BRANDING[design]
+    response = JsonResponse({"name": "OFFLet", "short_name": "OFFLet", "start_url": "/app/", "scope": "/",
+        "display": "standalone", "background_color": palette["background"], "theme_color": palette["brand"],
         "description": "Rewards, bookings and repeat customers for local businesses.",
-        "icons": [{"src": "/static/app/offlet-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
-                  {"src": "/static/app/offlet-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-                  {"src": "/static/app/offlet-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
-                  {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}],
+        "icons": [{"src": f"/icon.svg?design={design}", "sizes": "any", "type": "image/svg+xml",
+                   "purpose": "any"}],
         "shortcuts": [{"name": "My rewards", "url": "/app/"}]})
+    response["Cache-Control"] = "no-cache"
+    return response
 
 
 def sw(request):
@@ -112,10 +133,13 @@ def sw(request):
 
 
 def icon(request):
-    response = HttpResponse(
-        (Path(__file__).parent / "static" / "app" / "offlet-icon.svg").read_text(encoding="utf-8"),
-        content_type="image/svg+xml",
-    )
+    requested_design = request.GET.get("design")
+    design = requested_design if requested_design in DESIGN_BRANDING else _active_design()
+    palette = DESIGN_BRANDING[design]
+    svg = (Path(__file__).parent / "static" / "app" / "offlet-icon.svg").read_text(encoding="utf-8")
+    svg = svg.replace("#7a4bd1", palette["icon_start"]).replace("#3f2380", palette["icon_end"])
+    svg = svg.replace("#ffb020", palette["icon_accent"])
+    response = HttpResponse(svg, content_type="image/svg+xml")
     response["Cache-Control"] = "no-cache"
     return response
 

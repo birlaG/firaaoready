@@ -210,8 +210,8 @@
         }
         const checkout = new window.Razorpay({
           key: order.key, order_id: order.order_id, amount: order.amount, currency: order.currency,
-          name: 'OFFLet', description: t('Voluntary support for OFFLet'), image: '/icon.svg',
-          theme: { color: '#5e35b1' },
+          name: 'OFFLet', description: t('Voluntary support for OFFLet'), image: FX.designIcon(),
+          theme: { color: FX.brandColor() },
           handler: async response => {
             try {
               const result = await api('billing/donation/verify/', 'POST', response);

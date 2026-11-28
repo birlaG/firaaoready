@@ -181,7 +181,7 @@
     const [qr, logo, offletLogo, publicBiz] = await Promise.all([
       loadImg('/api/b/' + b.shop_code + '/qr.png'),
       b.logo_url ? loadImg(b.logo_url) : null,
-      loadImg('/icon.svg'),
+      loadImg(FX.designIcon()),
       api('b/' + b.shop_code + '/')
     ]);
     if (!qr) throw new Error(t('Could not load the QR code. Check your connection.'));
@@ -313,7 +313,7 @@
   }
   async function qrAssets(b) {
     try { await Promise.all([document.fonts.load('800 60px Inter'), document.fonts.load('500 30px Inter'), document.fonts.load('700 40px "Noto Sans Devanagari"')]); } catch (e) { /* system font fallback */ }
-    const [qr, logo, mark, pb] = await Promise.all([loadImg('/api/b/' + b.shop_code + '/qr.png'), b.logo_url ? loadImg(b.logo_url) : null, loadImg('/icon.svg'), api('b/' + b.shop_code + '/')]);
+    const [qr, logo, mark, pb] = await Promise.all([loadImg('/api/b/' + b.shop_code + '/qr.png'), b.logo_url ? loadImg(b.logo_url) : null, loadImg(FX.designIcon()), api('b/' + b.shop_code + '/')]);
     if (!qr) throw new Error(t('Could not load the QR code. Check your connection.'));
     if (!mark) throw new Error(t('Could not load the OFFLet logo. Check your connection.'));
     const brand = /^#[0-9a-f]{6}$/i.test(b.brand_color || '') ? b.brand_color : '#5e35b1';
@@ -586,14 +586,14 @@
         throw x;
       }
       const widget = new window.Razorpay({ key: order.key, order_id: order.order_id, amount: order.amount,
-        currency: order.currency, name: 'OFFLet', description: plan(k).label, theme: { color: '#5e35b1' },
+        currency: order.currency, name: 'OFFLet', description: plan(k).label, theme: { color: FX.brandColor() },
         handler: async resp => { try { await api('billing/verify/', 'POST', resp); toast(t('Payment received. Thank you!')); await FX.loadSub(); FX.render(); } catch (x) { toast(x.message, true); } } });
       widget.on('payment.failed', resp => toast(resp.error?.description || t('Payment failed. Please try again.'), true));
       widget.open();
     });
     const subscribe = k => async e => busy(e.target, async () => {
       const r = await api('billing/autopay/', 'POST', { plan: k }); await loadRz();
-      new window.Razorpay({ key: r.key, subscription_id: r.subscription_id, name: 'OFFLet', description: plan(k).label, theme: { color: '#5e35b1' },
+      new window.Razorpay({ key: r.key, subscription_id: r.subscription_id, name: 'OFFLet', description: plan(k).label, theme: { color: FX.brandColor() },
         handler: async resp => { try { await api('billing/autopay/verify/', 'POST', { razorpay_payment_id: resp.razorpay_payment_id, razorpay_subscription_id: resp.razorpay_subscription_id, razorpay_signature: resp.razorpay_signature }); toast(t('Payment received. Thank you!')); await FX.loadSub(); FX.render(); } catch (x) { toast(x.message, true); } } }).open();
     });
     const payUpi = k => {

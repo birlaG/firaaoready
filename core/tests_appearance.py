@@ -18,6 +18,24 @@ class AppAppearanceTests(APITestCase):
         shell = self.client.get("/app/")
         self.assertContains(shell, '<html lang="en" data-design="aurora">', html=False)
 
+    def test_branding_palette_follows_each_global_design(self):
+        palettes = {
+            "minimal": ("#5e35b1", "#7a4bd1"),
+            "aurora": ("#6654d9", "#a7a0ff"),
+            "brutal": ("#b33a20", "#ff5c35"),
+            "midnight": ("#ad9bff", "#6b56c5"),
+            "organic": ("#47785b", "#79a985"),
+        }
+        for design, (brand, icon_start) in palettes.items():
+            with self.subTest(design=design):
+                AppAppearance.objects.update_or_create(pk=1, defaults={"design": design})
+                shell = self.client.get("/app/")
+                self.assertContains(shell, f'<meta name="theme-color" content="{brand}">')
+                self.assertContains(shell, f'/icon.svg?design={design}')
+                self.assertContains(shell, "<title>OFFLet: rewards and repeat customers for local shops</title>")
+                self.assertEqual(self.client.get("/manifest.json").json()["theme_color"], brand)
+                self.assertContains(self.client.get(f"/icon.svg?design={design}"), f'stop-color="{icon_start}"')
+
     def test_only_superusers_can_publish_a_global_design(self):
         self.client.force_authenticate(self.owner)
         denied = self.client.patch("/api/app/appearance/", {"design": "midnight"}, format="json")

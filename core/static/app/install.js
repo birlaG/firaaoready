@@ -51,7 +51,8 @@
   banner.className = "install-prompt";
   banner.setAttribute("role", "region");
   banner.setAttribute("aria-label", "Install OFFLet");
-  banner.innerHTML = '<span class="install-prompt-mark" aria-hidden="true"><img src="/icon.svg" alt=""></span>' +
+  const iconUrl = typeof FX !== "undefined" && typeof FX.designIcon === "function" ? FX.designIcon() : "/icon.svg";
+  banner.innerHTML = '<span class="install-prompt-mark" aria-hidden="true"><img src="' + iconUrl + '" alt=""></span>' +
     '<div class="install-prompt-copy"><strong>Get the OFFLet app</strong>' +
     '<p>Install for quick access from your home screen.</p>' +
     '<p class="install-prompt-help" hidden></p></div>' +
