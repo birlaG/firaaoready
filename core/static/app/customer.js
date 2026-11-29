@@ -266,8 +266,10 @@
       biz.services.length ? h('div.card', h('h3', t('Services')), biz.services.map(s => h('div.li', h('span.grow', s.name), h('b.num', FX.rupee(s.price))))) : null);
   };
 
-  function offerCatalog(biz) {
+  function offerCatalog(biz, shopCode, me) {
     if (!biz.offers || !biz.offers.length) return null;
+    const canRequest = Boolean(shopCode && me && S.role === 'customer');
+    const requestedItems = new Set((me && me.offer_interest_item_ids || []).map(Number));
     return h('div.card.stack', h('h2', t('Shop offers')), biz.offers.map(offer => {
       const label = offer.offer_type === 'percent_off' ? Number(offer.value) + '% off' :
         offer.offer_type === 'fixed_price' ? t('Fixed price') : t('Buy 1 get 1');
@@ -286,12 +288,41 @@
           const image = item.image
             ? h('img.offer-thumb', { src: item.image, alt: item.name, loading: 'lazy', decoding: 'async' })
             : h('div.offer-thumb-placeholder', { 'aria-hidden': 'true' }, '✦');
+          const requested = requestedItems.has(Number(item.id));
+          const requestButton = canRequest ? h('button.btn.gold.sm.offer-request-button', {
+            type: 'button',
+            disabled: requested,
+            onclick: async e => {
+              const button = e.currentTarget;
+              await busy(button, async () => {
+                const note = h('textarea', { maxlength: 240, rows: 3, placeholder: t('Optional message for the shop') });
+                const explain = h('p.small.muted', t('Your name and mobile number will be shared. The shop will confirm availability and payment; this is not a payment or confirmed order.'));
+                const send = h('button.btn.gold.block', {
+                  type: 'button',
+                  onclick: async event => busy(event.currentTarget, async () => {
+                    const result = await api('b/' + shopCode + '/offer-interests/', 'POST', {
+                      item_id: item.id, message: note.value.trim()
+                    });
+                    requestedItems.add(Number(item.id));
+                    button.disabled = true;
+                    button.textContent = t('Request sent');
+                    requestModal.close();
+                    toast(t(result.already_requested ? 'You already asked about this item.' : 'Request sent. The shop will contact you to confirm.'));
+                  })
+                }, t('Send request to shop'));
+                const requestModal = modal(t('Request to buy'), h('div.stack',
+                  h('div.card.stack.s', h('b', item.name), h('span.offer-price', FX.rupee(discounted ? current : price))),
+                  explain, field('Message (optional)', note), send));
+              });
+            }
+          }, requested ? t('Request sent') : t('Request to buy')) : null;
           return h('article.offer-customer-item', image,
             h('div.offer-customer-copy', h('b.offer-item-name', item.name),
               h('div.offer-price', discounted
                 ? [h('b', FX.rupee(current)), h('del', FX.rupee(price)),
                   savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null]
-                : [h('b', FX.rupee(price)), h('span.offer-saving', t('Buy 1 get 1'))])));
+                : [h('b', FX.rupee(price)), h('span.offer-saving', t('Buy 1 get 1'))])),
+            requestButton);
       })));
     }));
   }
@@ -347,7 +378,7 @@
     draw();
     watchPending(biz, me);
     const ti = me.tier;
-    return h('div.stack.l', { style: Object.assign({ maxWidth: '760px', margin: '0 auto', width: '100%' }, FX.shopVars(biz.brand_color)) }, head(biz), socialFollowCard(biz, me), offerCatalog(biz), focusCard(biz, me, goTab),
+    return h('div.stack.l', { style: Object.assign({ maxWidth: '760px', margin: '0 auto', width: '100%' }, FX.shopVars(biz.brand_color)) }, head(biz), socialFollowCard(biz, me), offerCatalog(biz, code, me), focusCard(biz, me, goTab),
       h('div.card.row.between.wrap', h('div.row', tierPill(ti.tier), h('div', h('div.bold', t('{n} visits', { n: ti.visits })), ti.perk ? h('small.muted', ti.perk) : null)),
         ti.next ? h('small.muted', t('{n} more visits to {tier}', { n: ti.to_next, tier: t(ti.next === 'gold' ? 'Gold' : 'Silver') }) + (ti.next_perk ? ': ' + ti.next_perk : '')) : h('small.muted', t('Top tier reached')),
         streakView(me)),

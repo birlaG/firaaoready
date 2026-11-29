@@ -26,6 +26,7 @@
     const discountField = h('div');
     const products = h('div.stack.s');
     const offerList = h('div.stack.s');
+    const interestList = h('div.stack.s');
     const removeAll = h('button.btn.danger.sm', { onclick: async e => { if (await confirmBox(t('Turn off all offers? Customers will no longer see them.'), t('Turn off all'), true)) { await busy(e.target, async () => { await api('b/' + code() + '/offers/', 'DELETE'); await loadOffers(); }); } } }, t('Turn off all'));
     const currentHeader = h('div.row.between.wrap', h('h3', t('Current offers')), removeAll);
     const rows = [];
@@ -73,6 +74,27 @@
                   savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null])));
         }))) : [empty('No offers yet', 'Add an offer to show it to everyone on your shop page.')]));
     };
+    const loadOfferInterests = async () => {
+      const interests = await api('b/' + code() + '/offer-interests/');
+      interestList.replaceChildren(...(interests.length ? interests.map(interest => {
+        const status = interest.status === 'new' ? ['New request', 'info'] :
+          interest.status === 'contacted' ? ['Contacted', 'warn'] : ['Closed', 'ok'];
+        const setStatus = (event, value) => busy(event.currentTarget, async () => {
+          await api('b/' + code() + '/offer-interests/' + interest.id + '/', 'PATCH', { status: value });
+          await loadOfferInterests();
+        });
+        return h('div.offer-interest',
+          h('div.row.between.wrap', h('div.stack.s', h('b', interest.item), h('small.muted', interest.offer)),
+            pill(t(status[0]), status[1])),
+          h('div.row.between.wrap', h('div.stack.s', h('b', interest.customer), h('small.muted', interest.mobile)),
+            h('small.muted', FX.fmtDT(interest.created_at))),
+          interest.message ? h('p.small.offer-interest-message', interest.message) : null,
+          interest.status !== 'closed' ? h('div.row.wrap',
+            h('a.btn.ghost.sm', { href: 'tel:' + interest.mobile }, t('Call customer')),
+            interest.status === 'new' ? h('button.btn.ghost.sm', { onclick: e => setStatus(e, 'contacted') }, t('Mark contacted')) : null,
+            h('button.btn.ghost.sm', { onclick: e => setStatus(e, 'closed') }, t('Close request'))) : null);
+      }) : [empty('No offer requests yet', 'Customer requests to buy offer items will appear here.')]));
+    };
     const save = h('button.btn.lg.gold.block', { onclick: e => busy(e.target, async () => {
       const items = rows.map(row => ({ name: row.name.value.trim(), price: row.price.value, offer_price: type.value === 'fixed_price' ? row.offerPrice.value : 0 }));
       if (items.some(item => !item.name || !item.price || (type.value === 'fixed_price' && !item.offer_price))) throw new Error(t('Enter a name and price for each item.'));
@@ -90,14 +112,15 @@
       await loadOffers();
       toast(t('Offer added. It is now visible to everyone.'));
     }) }, t('Add offer'));
-    await loadOffers();
+    await Promise.all([loadOffers(), loadOfferInterests()]);
     return h('div.stack.l', { style: 'max-width:680px' },
       h('div', h('h1', t('Shop offers')), h('p.muted', t('These offers are visible to everyone on your shop page, separate from rewards.'))),
       h('div.card.stack', h('h3', t('Create an offer')), field('Offer type', type), discountField,
         h('div.g2', field('Offer name (optional)', offerTitle), field('Valid till (optional)', endsOn, 'Leave empty to keep it running until you turn it off.')),
         h('div.row.between', h('b', t('Items')), h('button.btn.ghost.sm', { onclick: () => { if (rows.length >= 20) return toast(t('Add up to 20 items per offer.')); rows.push(newItem()); drawProducts(); } }, '+ ' + t('Add item'))),
         products, save),
-      h('div.card.stack', currentHeader, offerList));
+      h('div.card.stack', currentHeader, offerList),
+      h('div.card.stack', h('div.stack.s', h('h3', t('Offer requests')), h('p.small.muted', t('Customers who ask to buy an offer item appear here.'))), interestList));
   };
 
   /* ---------- insights ---------- */

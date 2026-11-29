@@ -22,7 +22,7 @@ Owners can create wheels from **Spin & Win** with 2–12 free-item or percentage
 The Spin & Win QR and share link stay the same as campaigns change; customers see the campaign selected for their audience. Each wheel configures a 1–10 daily spin limit per customer and shop. Owners can delete an individual wheel; existing spin history remains, but the deleted campaign and its analytics are removed. Winning coupons are added to the existing customer rewards wallet. Customers can request redemption in the app; shop staff approve or decline from the dashboard, and the customer can still reveal the reward code as a fallback. Minimum-purchase conditions are shown to staff for verification; OFFLet does not automatically validate a separate point-of-sale order.
 
 ## Shop offers
-Owners can add multiple items to percentage-off, fixed-price and buy-one-get-one offers. Each offer can be turned off or permanently deleted individually; deleting an offer also removes its uploaded item images.
+Owners can add multiple items to percentage-off, fixed-price and buy-one-get-one offers. Signed-in customers can request to buy an individual item; the shop receives the customer's contact details and optional note, then confirms availability and payment directly. This is an enquiry, not an online payment or confirmed order. Owners can review and close requests in Offers. Each offer can be turned off or permanently deleted individually; deleting an offer also removes its uploaded item images.
 
 ## Launch readiness
 Before production, follow **[GUIDE.md](GUIDE.md)**, complete the pilot checklist, and test payments,

@@ -17,7 +17,7 @@ from rest_framework.response import Response
 
 from . import blueprints, engage, services
 from .models import (AuditLog, Booking, Boost, Business, CoinAccount, CoinProgram, CoinRedemption, CoinReward,
-                     CoinTransaction, CustomerProfile, Feedback, PurchaseEntry, Reward, RewardGrant,
+                     CoinTransaction, CustomerProfile, Feedback, OfferInterest, PurchaseEntry, Reward, RewardGrant,
                      RewardRedemptionRequest, ScratchCampaign, ScratchTicket, Service, ShopOffer,
                      ShopOfferItem, SocialFollowClaim, can_manage)
 from .notify import announce_shop_customers, push
@@ -118,6 +118,9 @@ def customer_shop(request, code):
     st.update({
         "shop": biz.name, "shop_code": biz.shop_code, "live": biz.is_live, "consent": p.marketing_consent,
         "status": p.status, "bookings_enabled": biz.bookings_enabled,
+        "offer_interest_item_ids": list(p.offer_interests.filter(
+            status__in=("new", "contacted")
+        ).order_by("-created_at").values_list("item_id", flat=True)[:100]),
         "entries": [{"id": e.id, "task_title": e.task.title if e.task_id else "Coin purchase",
                      "task_type": e.task.type if e.task_id else "coin_only", "value": str(e.value),
                      "credited": str(e.credited_value if e.credited_value is not None else e.value),
@@ -574,6 +577,89 @@ def shop_offer_detail(request, code, pk):
         raise ValidationError({"active": "Choose whether this offer is active."})
     offer.save(update_fields=changed)
     return Response(ShopOfferSerializer(offer).data)
+
+
+def _offer_interest_data(interest):
+    user = interest.profile.user
+    item = interest.item
+    return {
+        "id": interest.id,
+        "status": interest.status,
+        "customer": user.get_full_name().strip() or user.username,
+        "mobile": user.username,
+        "item_id": item.id,
+        "item": item.name,
+        "offer": item.offer.title or item.offer.get_offer_type_display(),
+        "message": interest.message,
+        "created_at": interest.created_at,
+    }
+
+
+@api_view(["GET", "POST"])
+def offer_interests(request, code):
+    if request.method == "GET":
+        biz = _owner_biz(request, code)
+        interests = OfferInterest.objects.filter(
+            item__offer__business=biz
+        ).select_related("profile__user", "item__offer")[:50]
+        return Response([_offer_interest_data(interest) for interest in interests])
+
+    user = _customer(request)
+    biz = get_object_or_404(Business, shop_code=code)
+    if not biz.is_live:
+        raise ValidationError("This shop is not accepting offer requests right now.")
+    profile = get_object_or_404(CustomerProfile, user=user, business=biz, status="active")
+    item_id = request.data.get("item_id")
+    if not isinstance(item_id, int) or isinstance(item_id, bool):
+        raise ValidationError({"item_id": "Choose a valid offer item."})
+    item = get_object_or_404(
+        ShopOfferItem.objects.select_related("offer", "offer__business"),
+        pk=item_id, offer__business=biz, offer__active=True,
+    )
+    if item.offer.ends_on and item.offer.ends_on < timezone.localdate():
+        raise ValidationError("This offer has ended.")
+    message = request.data.get("message", "")
+    if not isinstance(message, str):
+        raise ValidationError({"message": "Enter a valid message."})
+    message = message.strip()
+    if len(message) > 240:
+        raise ValidationError({"message": "Keep your message to 240 characters or fewer."})
+
+    existing = OfferInterest.objects.filter(
+        profile=profile, item=item, status__in=("new", "contacted")
+    ).select_related("profile__user", "item__offer").first()
+    if existing:
+        return Response({"id": existing.id, "status": existing.status, "already_requested": True})
+
+    interest, created = OfferInterest.objects.get_or_create(
+        profile=profile, item=item, status="new", defaults={"message": message},
+    )
+    if created:
+        customer = user.get_full_name().strip() or user.username
+        push(
+            biz.owner,
+            f"Offer request: {customer[:50]} ({user.username[:24]}) wants {item.name}.",
+            link="/app/#/campaigns",
+        )
+    return Response(
+        {"id": interest.id, "status": interest.status, "already_requested": not created},
+        status=201 if created else 200,
+    )
+
+
+@api_view(["PATCH"])
+def offer_interest_detail(request, code, pk):
+    biz = _owner_biz(request, code)
+    interest = get_object_or_404(
+        OfferInterest.objects.select_related("profile__user", "item__offer"),
+        pk=pk, item__offer__business=biz,
+    )
+    status = request.data.get("status")
+    if status not in ("contacted", "closed"):
+        raise ValidationError({"status": "Choose contacted or closed."})
+    interest.status = status
+    interest.save(update_fields=("status", "updated_at"))
+    return Response(_offer_interest_data(interest))
 
 
 # --------------------------------------------------------------------------- owner: boosts, perks, blueprints

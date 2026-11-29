@@ -156,9 +156,12 @@ input[type=color]{padding:3px;width:56px}
 .offer-group-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .offer-title{font-size:calc(16px * var(--font-scale, 1));line-height:1.35;overflow-wrap:anywhere}
 .offer-customer-item{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:12px;width:100%;min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh1)}
+.offer-customer-item .offer-request-button{grid-column:2;justify-self:start}
 .offer-customer-item .offer-thumb,.offer-thumb-placeholder{display:grid;width:72px;height:72px;max-width:72px;max-height:72px;place-items:center;flex:none;margin:0;border-radius:12px;object-fit:cover}
 .offer-thumb-placeholder{background:linear-gradient(145deg,var(--brand-s),var(--accent-s));color:var(--brand);font-size:26px}
 .offer-customer-copy,.offer-admin-copy{display:grid;gap:5px;min-width:0;overflow-wrap:anywhere}
+.offer-interest{display:grid;gap:12px;padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.offer-interest-message{margin:0;padding:10px 12px;border-radius:10px;background:var(--brand-s);overflow-wrap:anywhere}
 .offer-item-name{font-size:calc(15px * var(--font-scale, 1));line-height:1.35}
 .offer-admin-item{display:grid;grid-template-columns:52px minmax(0,1fr);align-items:center;gap:12px;padding:10px;border:1px solid var(--line);border-radius:var(--r2);background:var(--card)}
 .offer-admin-item .offer-thumb,.offer-admin-item .offer-thumb-placeholder{width:52px;height:52px;max-width:52px;max-height:52px;border-radius:10px}

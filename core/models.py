@@ -163,6 +163,23 @@ class CustomerProfile(models.Model):  # one global login, separate profile per b
         unique_together = ("user", "business")
 
 
+class OfferInterest(models.Model):
+    STATUSES = [("new", "New"), ("contacted", "Contacted"), ("closed", "Closed")]
+    profile = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE, related_name="offer_interests")
+    item = models.ForeignKey(ShopOfferItem, on_delete=models.CASCADE, related_name="interests")
+    message = models.CharField(max_length=240, blank=True)
+    status = models.CharField(max_length=12, choices=STATUSES, default="new")
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        constraints = [
+            models.UniqueConstraint(fields=("profile", "item"), condition=models.Q(status="new"),
+                                    name="one_new_offer_interest_per_item"),
+        ]
+
+
 class PurchaseEntry(models.Model):
     profile = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE, related_name="entries")
     task = models.ForeignKey(Task, null=True, blank=True, on_delete=models.CASCADE)

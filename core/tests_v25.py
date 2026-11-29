@@ -209,6 +209,45 @@ class OfferAndBrandTests(GrowthBase):
         self.assertEqual((p.status_code, p.data["ends_on"]), (200, new))
         self.assertEqual(self.client.patch(f"/api/b/{self.code}/offers/{r.data['id']}/", {}, format="json").status_code, 400)
 
+    def test_customer_can_request_offer_item_and_owner_can_manage_request(self):
+        response = self._offer(title="Weekend chai")
+        item_id = response.data["items"][0]["id"]
+        customer_token = self.customer("9100000040")
+        self.client.credentials(HTTP_AUTHORIZATION=customer_token)
+
+        request = self.client.post(
+            f"/api/b/{self.code}/offer-interests/",
+            {"item_id": item_id, "message": "Please keep one aside."}, format="json",
+        )
+        self.assertEqual(request.status_code, 201, request.data)
+        duplicate = self.client.post(
+            f"/api/b/{self.code}/offer-interests/", {"item_id": item_id}, format="json",
+        )
+        self.assertEqual((duplicate.status_code, duplicate.data["already_requested"]), (200, True))
+        self.assertEqual(duplicate.data["id"], request.data["id"])
+
+        self.as_owner()
+        notices = self.client.get("/api/notifications/").data
+        self.assertTrue(any(
+            item["link"] == "/app/#/campaigns"
+            and "9100000040" in item["text"]
+            and "Chai" in item["text"]
+            for item in notices
+        ))
+        self.assertEqual(sum(item["text"].startswith("Offer request:") for item in notices), 1)
+        listed = self.client.get(f"/api/b/{self.code}/offer-interests/")
+        self.assertEqual(listed.status_code, 200, listed.data)
+        self.assertEqual((listed.data[0]["mobile"], listed.data[0]["message"]), ("9100000040", "Please keep one aside."))
+
+        contacted = self.client.patch(
+            f"/api/b/{self.code}/offer-interests/{request.data['id']}/",
+            {"status": "contacted"}, format="json",
+        )
+        self.assertEqual(contacted.data["status"], "contacted")
+        self.client.credentials(HTTP_AUTHORIZATION=customer_token)
+        mine = self.client.get(f"/api/me/shop/{self.code}/")
+        self.assertIn(item_id, mine.data["offer_interest_item_ids"])
+
     def test_public_payload_carries_brand_and_coin_rules(self):
         d = self.client.get(f"/api/b/{self.code}/").data
         self.assertEqual(d["brand"]["name"], "OFFLet")
