@@ -1,9 +1,9 @@
 /* v2.5 Hindi: coins, refer & earn, offers, QR templates. Machine-written: please have a native speaker proofread. */
 Object.assign(window.FX_HI = window.FX_HI || {}, {
-"Poster": "पोस्टर", "Sticker": "स्टिकर", "Story": "स्टोरी",
-"A4 counter poster": "A4 काउंटर पोस्टर", "Square, for glass or table": "चौकोर, काँच या टेबल के लिए", "WhatsApp status": "WhatsApp स्टेटस", "Full rewards card": "पूरा रिवॉर्ड कार्ड",
+"Poster": "पोस्टर", "QR card": "QR कार्ड", "Story": "स्टोरी",
+"A4 counter poster": "A4 काउंटर पोस्टर", "Reward wheel with feature icons around a central QR": "बीच में QR और चारों ओर फ़ीचर आइकन वाला रिवॉर्ड व्हील", "WhatsApp status": "WhatsApp स्टेटस", "Full rewards card": "पूरा रिवॉर्ड कार्ड",
 "Print": "प्रिंट",
-"Pick a design. Every card shows your shop, the OFFLet brand and the web address. Download it, print it, or share it on WhatsApp.": "डिज़ाइन चुनें। हर कार्ड पर आपकी दुकान, OFFLet ब्रांड और वेब पता दिखता है। डाउनलोड करें, प्रिंट करें या WhatsApp पर शेयर करें।",
+"A six-part rewards wheel for your shop. Customers scan the center QR to discover spin-and-win, rewards, coins, offers, referrals, and stamp rewards. Download, print, or share it on WhatsApp.": "आपकी दुकान के लिए छह हिस्सों वाला रिवॉर्ड व्हील। ग्राहक बीच का QR स्कैन करके स्पिन-एंड-विन, रिवॉर्ड, कॉइन्स, ऑफ़र, रेफ़रल और स्टैम्प रिवॉर्ड देख सकते हैं। डाउनलोड करें, प्रिंट करें या WhatsApp पर शेयर करें।",
 "Your coins": "आपके सिक्के", "You can afford every reward below": "आप नीचे दिया हर इनाम ले सकते हैं",
 "Collect coins on every purchase": "हर खरीद पर सिक्के पाएँ", "Add purchase bill": "खरीद का बिल जोड़ें",
 "Add your bill for any purchase; the shop checks it before crediting coins.": "किसी भी खरीद का बिल जोड़ें। सिक्के देने से पहले दुकान इसकी जाँच करेगी।",

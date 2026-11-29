@@ -440,21 +440,77 @@
     qrFooter(x, A, W, 1408, 119, QR_INK);
     return c;
   }
-  async function drawSticker(b) {
-    const A = await qrAssets(b), W = 1080, H = 1080, [c, x] = qrCanvas(W, H), hi = A.hi;
-    const g = x.createLinearGradient(0, 0, W, H); g.addColorStop(0, A.brand); g.addColorStop(1, QR_INK); x.fillStyle = g; x.fillRect(0, 0, W, H);
-    qrBrandBar(x, A, W, 40, false);
-    x.save(); x.shadowColor = 'rgba(0,0,0,.3)'; x.shadowBlur = 40; x.shadowOffsetY = 14; x.fillStyle = '#fff'; rrect(x, 70, 130, 940, 810, 52); x.fill(); x.restore();
-    x.fillStyle = A.theme.accent; rrect(x, 70, 130, 940, 14, 7); x.fill();
-    const y = qrName(x, b, W / 2, 206, 840, 46, QR_INK, 2);
-    x.fillStyle = '#6b6485'; x.font = '500 24px ' + QR_FONT; x.textAlign = 'center';
-    x.fillText(wrapText(x, b.tagline || (hi ? A.theme.hi : A.theme.label), 780, 1)[0], W / 2, y - 6);
-    const qs = 440, px = (W - qs) / 2, py = 336;
-    x.imageSmoothingEnabled = false; x.drawImage(A.qr, px, py, qs, qs); x.imageSmoothingEnabled = true;
-    qrCorners(x, px - 22, py - 22, qs + 44, A.theme.accent);
-    qrPill(x, hi ? 'स्कैन • कमाएँ • जीतें' : 'SCAN • EARN • WIN', W / 2, 830, A.brand, A.onBrand, 28);
-    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff'; x.font = '800 42px ' + QR_FONT; x.fillText(A.info.link, W / 2, 1006);
-    x.globalAlpha = .75; x.font = '600 21px ' + QR_FONT; x.fillText((hi ? 'संचालित: ' : 'Powered by ') + A.info.name, W / 2, 1044); x.globalAlpha = 1;
+  async function drawQrCardTemplate(b) {
+    const A = await qrAssets(b), W = 1080, H = 1500, [c, x] = qrCanvas(W, H), hi = A.hi;
+    x.fillStyle = '#f5f2fa'; x.fillRect(0, 0, W, H);
+    x.save(); x.shadowColor = 'rgba(25,20,43,.12)'; x.shadowBlur = 36; x.shadowOffsetY = 12; x.fillStyle = '#fff'; rrect(x, 30, 30, 1020, 1440, 44); x.fill(); x.restore();
+    const g = x.createLinearGradient(40, 40, W - 40, 185); g.addColorStop(0, QR_INK); g.addColorStop(1, A.brand);
+    x.fillStyle = g; rrect(x, 40, 40, 1000, 145, 32); x.fill();
+    qrBrandBar(x, A, W, 82, false);
+    qrLogoCircle(x, A, b, W / 2, 190, 36);
+
+    x.textBaseline = 'alphabetic'; x.textAlign = 'center';
+    let y = qrName(x, b, W / 2, 270, 900, 48, QR_INK, 2);
+    if (b.tagline) {
+      y += 6; x.fillStyle = '#6b6485'; x.font = '500 22px ' + QR_FONT;
+      x.fillText(wrapText(x, b.tagline, 900, 1)[0], W / 2, y); y += 30;
+    }
+    const details = [];
+    if (b.address) details.push('📍 ' + b.address);
+    const contact = [b.phone && '☎ ' + b.phone, b.hours && '◷ ' + b.hours].filter(Boolean).join('  ·  ');
+    if (contact) details.push(contact);
+    x.fillStyle = '#6b6485'; x.font = '500 20px ' + QR_FONT;
+    details.forEach((detail, index) => {
+      wrapText(x, detail, 900, index === 0 && b.address ? 2 : 1).forEach(line => { x.fillText(line, W / 2, y); y += 26; });
+    });
+
+    const wheelR = 390, cx = W / 2, cy = Math.max(930, y + wheelR + 90), count = 6;
+    x.textAlign = 'center'; x.fillStyle = A.brand; x.font = '800 32px ' + QR_FONT;
+    x.fillText(hi ? 'स्कैन करें • घुमाएँ • जीतें' : 'SCAN • SPIN • WIN', cx, cy - wheelR - 52);
+    const features = hi
+      ? [
+        ['🎡', 'स्पिन और जीतें'], ['🎁', 'रिवॉर्ड'], ['🪙', 'कॉइन्स'],
+        ['🛍️', 'ऑफ़र'], ['🤝', 'रेफ़र करें'], ['⭐', 'स्टैम्प']
+      ]
+      : [
+        ['🎡', 'Spin & Win'], ['🎁', 'Rewards'], ['🪙', 'Coins'],
+        ['🛍️', 'Shop offers'], ['🤝', 'Refer & earn'], ['⭐', 'Stamp rewards']
+      ];
+    const colors = [A.brand, A.theme.accent, '#f3bf58', A.brand, A.theme.accent, '#f3bf58'];
+    const start = -Math.PI / 2 - Math.PI / count;
+    x.save(); x.shadowColor = 'rgba(25,20,43,.2)'; x.shadowBlur = 30; x.shadowOffsetY = 10;
+    x.beginPath(); x.arc(cx, cy, wheelR, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.restore();
+    features.forEach(([icon, label], index) => {
+      const from = start + index * Math.PI * 2 / count, to = from + Math.PI * 2 / count, angle = (from + to) / 2;
+      x.beginPath(); x.moveTo(cx, cy); x.arc(cx, cy, wheelR, from, to); x.closePath();
+      x.fillStyle = colors[index]; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 8; x.stroke();
+      const fx = cx + Math.cos(angle) * 295, fy = cy + Math.sin(angle) * 295;
+      x.beginPath(); x.arc(fx, fy - 14, 35, 0, Math.PI * 2); x.fillStyle = 'rgba(255,255,255,.97)'; x.fill();
+      x.strokeStyle = 'rgba(23,20,43,.12)'; x.lineWidth = 2; x.stroke();
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 42px ' + EMOJI; x.fillStyle = '#17142b'; x.fillText(icon, fx, fy - 14);
+      x.textBaseline = 'alphabetic'; x.font = '800 24px ' + QR_FONT; x.fillStyle = lum(colors[index]) > .45 ? QR_INK : '#fff';
+      wrapText(x, label, 190, 2).forEach((line, lineIndex) => x.fillText(line, fx, fy + 42 + lineIndex * 27));
+    });
+
+    x.beginPath(); x.arc(cx, cy, wheelR - 4, 0, Math.PI * 2); x.strokeStyle = '#fff'; x.lineWidth = 14; x.stroke();
+    x.beginPath(); x.arc(cx, cy, wheelR - 10, 0, Math.PI * 2); x.strokeStyle = '#d7aa45'; x.lineWidth = 5; x.stroke();
+    x.save(); x.shadowColor = 'rgba(23,20,43,.3)'; x.shadowBlur = 12; x.shadowOffsetY = 3;
+    x.beginPath(); x.moveTo(cx - 30, cy - wheelR - 30); x.lineTo(cx + 30, cy - wheelR - 30); x.lineTo(cx, cy - wheelR + 38);
+    x.closePath(); x.fillStyle = A.brand; x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 5; x.stroke(); x.restore();
+    x.save(); x.shadowColor = 'rgba(25,20,43,.25)'; x.shadowBlur = 24; x.shadowOffsetY = 6;
+    x.beginPath(); x.arc(cx, cy, 184, 0, Math.PI * 2); x.fillStyle = '#fff'; x.fill(); x.restore();
+    x.beginPath(); x.arc(cx, cy, 184, 0, Math.PI * 2); x.strokeStyle = '#fff'; x.lineWidth = 12; x.stroke();
+    x.beginPath(); x.arc(cx, cy, 176, 0, Math.PI * 2); x.strokeStyle = A.brand; x.lineWidth = 6; x.stroke();
+    x.imageSmoothingEnabled = false; x.drawImage(A.qr, cx - 110, cy - 110, 220, 220); x.imageSmoothingEnabled = true;
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = A.brand; x.font = '800 22px ' + QR_FONT;
+    x.fillText(hi ? 'स्कैन करें' : 'SCAN ME', cx, cy + 155);
+
+    x.fillStyle = QR_INK; rrect(x, 40, 1370, 1000, 90, 24); x.fill();
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = '#fff';
+    let linkSize = 31; x.font = '800 ' + linkSize + 'px ' + QR_FONT;
+    while (x.measureText(A.info.link).width > 920 && linkSize > 20) { linkSize -= 2; x.font = '800 ' + linkSize + 'px ' + QR_FONT; }
+    x.fillText(A.info.link, W / 2, 1410);
+    x.globalAlpha = .75; x.font = '600 20px ' + QR_FONT; x.fillText((hi ? 'संचालित: ' : 'Powered by ') + A.info.name, W / 2, 1440); x.globalAlpha = 1;
     return c;
   }
   async function drawStory(b) {
@@ -484,7 +540,7 @@
   /* the original "all rewards" card, now also carrying the domain */
   const QR_TEMPLATES = [
     { id: 'poster', label: 'Poster', hint: 'A4 counter poster', draw: drawPoster, print: 'A4' },
-    { id: 'sticker', label: 'Sticker', hint: 'Square, for glass or table', draw: drawSticker, print: '150mm 150mm' },
+    { id: 'qr-card', label: 'QR card', hint: 'Reward wheel with feature icons around a central QR', draw: drawQrCardTemplate, print: '105mm 150mm' },
     { id: 'story', label: 'Story', hint: 'WhatsApp status', draw: drawStory, print: null },
     { id: 'rewards', label: 'Rewards', hint: 'Full rewards card', draw: b => drawRewardsCard(b), print: null }
   ];
@@ -503,6 +559,10 @@
     const b = S.biz, url = location.origin + '/b/' + b.shop_code + '/', box = h('div', { style: 'display:grid;place-items:center;min-height:240px' }, h('div.spin'));
     let canvas = null, tpl = 'poster';
     try { tpl = localStorage.fx_qr_tpl || 'poster'; } catch (e) { /* storage blocked */ }
+    if (tpl === 'sticker') {
+      tpl = 'qr-card';
+      try { localStorage.fx_qr_tpl = tpl; } catch (e) { /* storage blocked */ }
+    }
     if (!QR_TEMPLATES.some(x => x.id === tpl)) tpl = 'poster';
     const blob = () => new Promise((res, rej) => canvas.toBlob(x => (x ? res(x) : rej(new Error(t('Something went wrong. Please try again.')))), 'image/png'));
     const fname = (b.name || 'shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shop';
@@ -525,11 +585,11 @@
       seg.replaceChildren(...QR_TEMPLATES.map(x => h('button', { 'aria-selected': String(x.id === tpl), onclick: () => { tpl = x.id; try { localStorage.fx_qr_tpl = tpl; } catch (e) { /* ignore */ } paint(); } }, t(x.label))));
       hint.textContent = t(cur.hint); printBtn.style.display = cur.print ? '' : 'none';
       const mine = tpl;
-      drawQrCard(b, mine).then(c => { if (mine !== tpl) return; canvas = c; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('Your QR code')); c.style.cssText = 'width:100%;max-width:340px;height:auto;border-radius:16px;box-shadow:0 8px 26px -10px #0004'; box.replaceChildren(c); })
+      drawQrCard(b, mine).then(c => { if (mine !== tpl) return; canvas = c; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('Your QR card')); c.style.cssText = 'width:100%;max-width:340px;height:auto;border-radius:16px;box-shadow:0 8px 26px -10px #0004'; box.replaceChildren(c); })
         .catch(e => box.replaceChildren(h('p.err', e.message), h('button.btn.ghost.sm', { onclick: paint }, t('Try again'))));
     };
     paint();
-    return h('div.card.stack', h('h3', t('Your QR card')), h('p.muted.small', t('Pick a design. Every card shows your shop, the OFFLet brand and the web address. Download it, print it, or share it on WhatsApp.')), seg, box, hint,
+    return h('div.card.stack', h('h3', t('Your QR card')), h('p.muted.small', t('A six-part rewards wheel for your shop. Customers scan the center QR to discover spin-and-win, rewards, coins, offers, referrals, and stamp rewards. Download, print, or share it on WhatsApp.')), seg, box, hint,
       h('div.stack.s', { style: 'width:100%;max-width:340px;margin:0 auto' }, h('button.btn', { onclick: e => { if (canvas) download(e.currentTarget); } }, t('Download')),
         h('div.g2', printBtn, h('button.btn.ghost', { onclick: e => { if (canvas) shareCard(e.currentTarget); } }, t('Share')))),
       h('div.stack.s', { style: 'text-align:center' }, h('small.muted', t('Your shop link')), h('code', { style: 'word-break:break-all;font-size:calc(12.5px * var(--font-scale, .8))' }, url),
