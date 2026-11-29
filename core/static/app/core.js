@@ -658,7 +658,7 @@
     const parts = location.hash.replace(/^#\/?/, '').split('/'), seg = parts[0] || '', args = parts.slice(1);
     drawNav();
     view.setAttribute('aria-busy', 'true');
-    if (!view.childElementCount) view.replaceChildren(FX.skel());
+    view.replaceChildren(FX.skel());
     let node;
     try {
       let fn = (FX.routes[S.role] || {})[seg];
@@ -733,7 +733,6 @@
   };
   FX.start = async function (soft) {
     document.documentElement.lang = FX.lang;
-    try { await FX.refreshDesign(); } catch (e) { toast(e.message, true); }
     const rd = new URLSearchParams(location.search).get('redeem');
     if (rd && /^[0-9a-z]{4,12}$/i.test(rd)) sessionStorage.fx_redeem = rd.toUpperCase();
     const shopCode = (/^\/b\/([^/]+)/.exec(location.pathname) || [])[1];
@@ -742,11 +741,16 @@
       catch (e) { if (!S.token) return FX.start(); }
     }
     if (!S.token) { $('#root').replaceChildren(shopCode ? await FX.publicShop(shopCode) : (FX.landing ? await FX.landing() : FX.authScreen({}))); return; }
-    try { await loadShops(); if (S.role === 'owner') await FX.loadSub().catch(() => {}); } catch (e) { /* shown by route */ }
-    layout(); poll();
+    try {
+      const startupRequests = [loadShops()];
+      if (S.role === 'owner') startupRequests.push(FX.loadSub().catch(() => {}));
+      await Promise.all(startupRequests);
+    } catch (e) { /* shown by route */ }
+    layout();
     if (shopCode && S.role === 'customer' && !location.hash) { $('#view').replaceChildren(await FX.shopPage(shopCode)); return; }
     if (shopCode) { location.replace('/app/'); return; }
-    FX.render();
+    await FX.render();
+    poll();
   };
 
   /* ---------------- auth ---------------- */
