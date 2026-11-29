@@ -98,6 +98,22 @@ class SharedDemoShopTests(GrowthBase):
         self.assertEqual(Business.objects.filter(is_demo=True).count(), len(blueprints.BLUEPRINTS))
         self.assertEqual(ShopOfferItem.objects.filter(offer__business__is_demo=True).count(), item_count)
 
+    def test_demo_shops_remain_discoverable_after_customer_joins_real_shop(self):
+        call_command("seed_demo_shops", stdout=StringIO())
+        demo_codes = set(Business.objects.filter(is_demo=True).values_list("shop_code", flat=True))
+
+        self.customer("9100000903")
+
+        discovered = self.client.get("/api/shops/discover/")
+        self.assertEqual(discovered.status_code, 200)
+        discovered_codes = {shop["shop_code"] for shop in discovered.data["shops"]}
+        self.assertTrue(demo_codes.issubset(discovered_codes))
+        self.assertIn(self.code, discovered_codes)
+
+        profiles = self.client.get("/api/me/shops/")
+        self.assertEqual(profiles.status_code, 200)
+        self.assertEqual({shop["shop_code"] for shop in profiles.data}, {self.code})
+
 
 class BoostTests(GrowthBase):
     def test_boost_multiplies_visit_stamps_and_undo_reverses_exactly(self):
