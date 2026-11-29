@@ -1375,6 +1375,12 @@ class CoinAndScratchRewardsTest(APITestCase):
         self.assertEqual(request.data["balance"], 2)
 
         self.client.force_authenticate(self.owner)
+        notifications = self.client.get("/api/notifications/").data
+        self.assertTrue(any(
+            item["text"].endswith("requested Free coffee with coins.")
+            and item["link"] == "/app/#/rewards/coins"
+            for item in notifications
+        ))
         review = self.client.post(
             f"/api/b/{self.business.shop_code}/coin-redemptions/{request.data['id']}/",
             {"action": "decline"}, format="json",

@@ -161,11 +161,57 @@
     setTimeout(() => el.remove(), action ? 6500 : 4200);
     return el;
   }
+  let notificationSoundEnabled = localStorage.fx_notification_sound === '1';
+  let notificationAudio = null;
+  function playNotificationSound() {
+    if (!notificationSoundEnabled || !notificationAudio || notificationAudio.state !== 'running') return;
+    try {
+      const start = notificationAudio.currentTime;
+      [660, 880].forEach((frequency, index) => {
+        const at = start + index * 0.12;
+        const oscillator = notificationAudio.createOscillator(), gain = notificationAudio.createGain();
+        oscillator.type = 'sine';
+        oscillator.frequency.value = frequency;
+        gain.gain.setValueAtTime(0.0001, at);
+        gain.gain.exponentialRampToValueAtTime(0.07, at + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, at + 0.17);
+        oscillator.connect(gain);
+        gain.connect(notificationAudio.destination);
+        oscillator.start(at);
+        oscillator.stop(at + 0.18);
+      });
+    } catch (e) {
+      console.error('Notification sound failed:', e);
+    }
+  }
+  async function setNotificationSound(enabled) {
+    if (!enabled) {
+      notificationSoundEnabled = false;
+      localStorage.fx_notification_sound = '0';
+      return;
+    }
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) throw new Error(t('This browser does not support notification sounds.'));
+      notificationAudio = notificationAudio || new AudioContext();
+      await notificationAudio.resume();
+      notificationSoundEnabled = true;
+      localStorage.fx_notification_sound = '1';
+      playNotificationSound();
+    } catch (e) {
+      notificationSoundEnabled = false;
+      localStorage.fx_notification_sound = '0';
+      const control = $('#notificationSound');
+      if (control) control.checked = false;
+      toast(e.message || t('Could not enable notification sound.'), true);
+    }
+  }
   function activityToast(items) {
     const list = Array.isArray(items) ? items : [items];
     const highlights = list.filter(item => /coin|scratch|reward|won/i.test(item.text || ''));
     const visible = highlights.length ? highlights.slice(0, 3) : list.slice(0, 1);
     if (!visible.length) return;
+    playNotificationSound();
     const category = text => /scratch/i.test(text) ? 'scratch' : /coin/i.test(text) ? 'coin' :
       /reward|won|gift/i.test(text) ? 'reward' : /booking|appointment/i.test(text) ? 'booking' : 'notification';
     const format = item => {
@@ -586,8 +632,14 @@
     const list = h('div.notif-list', h('div.skel.block'));
     const all = h('button.btn.ghost.sm', { hidden: true }, t('Mark all read'));
     const summary = h('p.small.muted', t('Tap a notification to open it.'));
+    const sound = h('label.notif-sound', h('input#notificationSound', {
+      type: 'checkbox',
+      checked: notificationSoundEnabled,
+      'aria-label': t('Play a sound for new notifications'),
+      onchange: e => setNotificationSound(e.target.checked)
+    }), h('span', t('Sound')));
     const m = modal(t('Notifications'), h('div.stack.notification-panel',
-      h('div.notification-toolbar', summary, all), list), { cls: 'notifications' });
+      h('div.notification-toolbar', summary, sound, all), list), { cls: 'notifications' });
     const dec = () => { S.unread = Math.max(0, (S.unread || 0) - 1); drawNav(); };
     try {
       const items = await api('notifications/');
@@ -605,24 +657,32 @@
         return 'bell';
       };
       const rowFor = n => {
-        const row = h('button.notif' + (n.read ? '' : '.unread'), { type: 'button', 'aria-label': FX.tr(n.text), onclick: async () => {
-          if (!n.read) {
-            try {
-              await api('notifications/read/', 'POST', { ids: [n.id] });
-              n.read = true;
-              row.classList.remove('unread');
-              dec();
-              summary.textContent = S.unread ? t('{n} unread notification(s)', { n: S.unread }) : t('You’re all caught up.');
-              all.hidden = !items.some(x => !x.read);
-            } catch (e) {
-              toast(e.message, true);
-              return;
+        const row = h('button.notif' + (n.read ? '' : '.unread'), {
+          type: 'button',
+          'aria-label': t(n.read ? 'Read notification: {text}' : 'Unread notification: {text}', { text: FX.tr(n.text) }),
+          onclick: async () => {
+            if (!n.read) {
+              try {
+                await api('notifications/read/', 'POST', { ids: [n.id] });
+                n.read = true;
+                row.classList.remove('unread');
+                row.setAttribute('aria-label', t('Read notification: {text}', { text: FX.tr(n.text) }));
+                const badge = row.querySelector('.pill');
+                if (badge) badge.remove();
+                dec();
+                summary.textContent = S.unread ? t('{n} unread notification(s)', { n: S.unread }) : t('You’re all caught up.');
+                all.hidden = !items.some(x => !x.read);
+              } catch (e) {
+                toast(e.message, true);
+                return;
+              }
             }
+            if (n.link) { m.close(); FX.openLink(n.link); }
           }
-          if (n.link) { m.close(); FX.openLink(n.link); }
-        } }, h('span.notif-icon.' + kindFor(n), ico(kindFor(n))),
+        }, h('span.notif-icon.' + kindFor(n), ico(kindFor(n))),
         h('span.notif-copy', h('span.notif-text', FX.tr(n.text)), h('span.notif-time', fmtDT(n.created_at))),
-        n.link ? h('span.go', { 'aria-hidden': 'true' }, '›') : null);
+        h('span.notif-meta', n.read ? null : pill(t('New'), 'info'),
+          n.link ? h('span.go', { 'aria-hidden': 'true' }, '›') : null));
         return row;
       };
       list.replaceChildren(...(items.length ? items.map(rowFor) : [empty('No notifications yet', 'New updates for your shop will appear here.')]));
@@ -632,12 +692,38 @@
         items.forEach(n => { n.read = true; });
         S.unread = 0;
         drawNav();
-        list.querySelectorAll('.unread').forEach(x => x.classList.remove('unread'));
+        list.querySelectorAll('.notif').forEach((row, index) => {
+          row.classList.remove('unread');
+          row.setAttribute('aria-label', t('Read notification: {text}', { text: FX.tr(items[index].text) }));
+          const badge = row.querySelector('.pill');
+          if (badge) badge.remove();
+        });
         all.hidden = true;
         summary.textContent = t('You’re all caught up.');
       });
     } catch (e) { list.replaceChildren(h('p.err', e.message)); }
     return m;
+  };
+  FX.markNotificationsReadForTopic = async function (topic) {
+    const patterns = {
+      redemption: /redeem|redemption/i,
+      offer: /offer|promotion|discount|deal/i,
+      coin: /\bcoins?\b/i
+    };
+    const pattern = patterns[topic];
+    if (!pattern) return;
+    try {
+      const items = await api('notifications/');
+      const ids = items.filter(item => !item.read && (
+        pattern.test(item.text || '') ||
+        (topic === 'redemption' && item.link === '/app/' && /\brequested\b/i.test(item.text || '') && !/social follow/i.test(item.text || ''))
+      )).map(item => item.id);
+      if (ids.length) await api('notifications/read/', 'POST', { ids });
+      S.unread = items.filter(item => !item.read && !ids.includes(item.id)).length;
+      drawNav();
+    } catch (e) {
+      toast(e.message, true);
+    }
   };
   async function poll() {
     if (!S.token || document.hidden) return;
@@ -689,6 +775,10 @@
     if (!keepScroll && node && node.classList) node.classList.add('enter');
     view.replaceChildren(node);
     window.scrollTo(0, keepScroll ? y : 0);
+    const canManageShop = S.role === 'owner' || S.role === 'staff';
+    const topic = canManageShop && seg === 'campaigns' ? 'offer' :
+      canManageShop && seg === 'rewards' && args[0] === 'coins' ? 'coin' : null;
+    if (topic) FX.markNotificationsReadForTopic(topic);
   };
   window.addEventListener('hashchange', () => { if (S.token && $('#view')) FX.render(); });
   FX.go = p => { location.hash = '#/' + p; };

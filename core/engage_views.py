@@ -892,7 +892,7 @@ def coin_redemption_request(request, reward_id):
     CoinTransaction.objects.create(account=account, delta=-reward.cost, kind="redemption", redemption=redemption)
     for manager in _managers(reward.business):
         push(manager, f"{user.first_name or 'A customer'} requested {reward.title} with coins.",
-             link="/app/#/rewards")
+             link="/app/#/rewards/coins")
     return Response({"id": redemption.id, "status": redemption.status, "balance": account.balance}, status=201)
 
 

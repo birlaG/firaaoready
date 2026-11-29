@@ -322,7 +322,15 @@
     const k = ins.kpis, reqs = bk.filter(b => b.status === 'requested'), todays = bk.filter(b => b.status === 'confirmed' && new Date(b.starts_at).toDateString() === new Date().toDateString());
     return h('div.stack.l', subBanner(),
       h('div.hd', h('div', h('h1', S.biz.name), h('p.muted', t('What needs you right now'))), h('div.row', h('a.btn.ghost', { href: '#/counter' }, t('Counter code')))),
-      FX.tiles([['🎟️', 'Redeem', () => { const r = document.getElementById('redeem'); if (r) { r.scrollIntoView({ behavior: 'smooth', block: 'center' }); const i = r.querySelector('input'); if (i) i.focus(); } }],
+      FX.tiles([['🎟️', 'Redeem', () => {
+        const r = document.getElementById('redeem');
+        if (r) {
+          r.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          const i = r.querySelector('input');
+          if (i) i.focus();
+          FX.markNotificationsReadForTopic('redemption');
+        }
+      }],
         ['👥', 'Customers', '#/customers'], ['🎁', 'Rewards', '#/rewards'], ['🎡', 'Spin & Win', '#/spin'], ['📣', 'Offers', '#/campaigns'], ['📊', 'Insights', '#/insights'], ['🖨️', 'QR card', '#/shop'], ['💰', 'Refer & Earn', '#/refer'], ['🔔', 'Alerts', FX.inbox, S.unread || null]]),
       h('div.card.stack.approval-panel', h('div.approval-panel-heading', h('div', h('h3', t('Purchase approvals')), h('p.small.muted', t('Check each visit and approve or decline it.'))), pend.length ? pill(pend.length, 'warn') : null),
         pend.length ? h('div.approval-list', pend.map(e => queueRow(e, refresh))) : empty('All caught up', 'New purchases from customers show up here.')),
