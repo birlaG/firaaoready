@@ -136,27 +136,44 @@
     const w = await api('me/wallet/');
     const code = inp({ ph: 'Shop code', maxlength: 12, 'aria-label': t('Shop code') });
     const search = inp({ ph: 'Search shop name or area', maxlength: 120, 'aria-label': t('Search shops') });
+    const categoryFilter = h('select.discover-category', {
+      'aria-label': FX.lang === 'hi' ? 'श्रेणी के अनुसार दुकानें फ़िल्टर करें' : t('Filter shops by category')
+    }, h('option', { value: '' }, FX.lang === 'hi' ? 'सभी श्रेणियाँ' : t('All categories')));
     const discoverBox = h('div.g2');
     let userLoc = null;
+    let categoriesLoaded = false;
     const discover = async () => {
       discoverBox.replaceChildren(h('div.card.muted', t('Finding shops...')));
       try {
         const params = new URLSearchParams();
         if (search.value.trim()) params.set('q', search.value.trim());
+        if (categoryFilter.value) params.set('category', categoryFilter.value);
         if (userLoc) { params.set('lat', userLoc.lat); params.set('lng', userLoc.lng); }
         const r = await api('shops/discover/?' + params.toString());
+        if (!categoriesLoaded && Array.isArray(r.categories)) {
+          const selected = categoryFilter.value;
+          categoryFilter.replaceChildren(
+            h('option', { value: '' }, FX.lang === 'hi' ? 'सभी श्रेणियाँ' : t('All categories')),
+            ...r.categories.map(category => h('option', { value: category.key },
+              (FX.lang === 'hi' ? category.label_hi : category.label) + ' ' + category.emoji))
+          );
+          categoryFilter.value = selected;
+          categoriesLoaded = true;
+        }
         discoverBox.replaceChildren(...(r.shops.length ? r.shops.map(s => h('a.shopcard', {
           href: '#/shop/' + s.shop_code, style: FX.shopVars(s.brand_color)
-        }, h('div.row', h('div.logo-s', s.logo_url ? h('img', { src: s.logo_url, alt: '' }) : FX.initial(s.name)),
+        }, h('div.row', h('div.logo-s', s.logo_url ? h('img', { src: s.logo_url, alt: '' }) : h('span.category-emoji', s.category_emoji || '🏪')),
           h('div.grow', h('h3', s.name), ratingSummary(s), h('small.shop-category', FX.lang === 'hi' ? s.category_label_hi : s.category_label)),
           s.distance_km != null ? h('small.pill', s.distance_km < 1 ? '< 1 km' : s.distance_km + ' km') : null),
         s.tagline ? h('small', s.tagline) : null,
           s.address ? h('small.muted', s.address) : null,
-          h('span.pill', s.joined ? t('Joined') : t('View shop')))) : [empty('No shops found', 'Try another name or area.')]));
+          h('div.row.wrap', h('span.pill', s.joined ? t('Joined') : t('View shop')),
+            s.is_demo ? h('span.pill.info', FX.lang === 'hi' ? 'डेमो' : 'DEMO') : null))) : [empty('No shops found', 'Try another name or area.')]));
       } catch (e) {
         discoverBox.replaceChildren(h('div.card', h('p.err', e.message)));
       }
     };
+    categoryFilter.addEventListener('change', discover);
     let searchTimer = null;
     search.addEventListener('input', () => {
       clearTimeout(searchTimer);
@@ -237,7 +254,7 @@
       w.shops.length ? h('div.section-t', t('My shops')) : null,
       w.shops.length ? h('div.g2', w.shops.map(shopCard)) : how,
       h('div.card.stack', h('div.row.between', h('h3', t('Discover shops')), nearbyBtn),
-        h('div.row', search), discoverBox),
+        h('div.g2', search, categoryFilter), discoverBox),
       h('div.card.stack', h('h3', t('Add a shop by code')), h('div.row', code, h('button.btn', { onclick: () => { const c = code.value.trim(); if (c) FX.go('shop/' + encodeURIComponent(c)); } }, t('Open')))),
       h('div.card.stack', h('div', h('h3', t('Support OFFLet')), h('p.muted.small', t('OFFLet is free for customers. Your voluntary support helps keep it available.'))),
         h('button.btn.soft.block', { onclick: supportOfflet }, t('Donate to OFFLet'))));
@@ -345,9 +362,14 @@
         shopIcon('clock'), h('span', t('Open: {h}', { h: biz.hours }))) : null,
       socialLinks, links) : null;
     return h('div.stack', h('div.shophead', { style: c },
-      h('div.shophead-main', h('div.logo-s', biz.logo_url ? h('img', { src: biz.logo_url, alt: '' }) : FX.initial(biz.name)),
-        h('div.grow', h('h1', biz.name), h('div.small', FX.lang === 'hi' ? biz.category_label_hi : biz.category_label), ratingSummary(biz), biz.tagline ? h('div.small', biz.tagline) : null, biz.address ? h('div.small.muted', biz.address) : null)),
+      h('div.shophead-main', h('div.logo-s', biz.logo_url ? h('img', { src: biz.logo_url, alt: '' }) : h('span.category-emoji', biz.category_emoji || FX.initial(biz.name))),
+        h('div.grow', h('h1', biz.name), h('div.row.wrap', h('div.small', FX.lang === 'hi' ? biz.category_label_hi : biz.category_label),
+          biz.is_demo ? h('span.pill.info', FX.lang === 'hi' ? 'डेमो' : 'DEMO') : null),
+        ratingSummary(biz), biz.tagline ? h('div.small', biz.tagline) : null, biz.address ? h('div.small.muted', biz.address) : null)),
       contactActions),
+      biz.is_demo ? h('div.banner.blue', '🧪 ' + (FX.lang === 'hi'
+        ? 'डेमो दुकान: ऑफ़र, कीमतें और इनाम उदाहरण हैं। अनुरोध किसी वास्तविक दुकान को नहीं भेजे जाते।'
+        : 'Demo listing: offers, prices and rewards are examples. Requests are not sent to a real shop.')) : null,
       biz.about ? h('p.muted', biz.about) : null);
   }
 

@@ -54,6 +54,7 @@ class Business(models.Model):
     pay_qr_image = models.ImageField(upload_to="payqr/", blank=True)
     shop_code = models.CharField(max_length=12, unique=True, default=new_shop_code)  # regenerate = revoke QR
     status = models.CharField(max_length=12, default="active")  # active / paused (subscription gate)
+    is_demo = models.BooleanField(default=False, db_index=True)
     approval_mode = models.CharField(max_length=10, default="manual", choices=[("manual", "manual"), ("auto", "auto")])
     cooldown_minutes = models.PositiveIntegerField(default=10)
     daily_cap = models.PositiveIntegerField(default=3)

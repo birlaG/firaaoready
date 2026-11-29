@@ -61,12 +61,12 @@ class BusinessSerializer(serializers.ModelSerializer):
     class Meta:
         model = Business
         fields = ["name", "category", "tagline", "address", "lat", "lng", "hours", "language",
-                  "pay_upi_id", "shop_code", "approval_mode", "cooldown_minutes", "daily_cap",
+                  "pay_upi_id", "shop_code", "is_demo", "approval_mode", "cooldown_minutes", "daily_cap",
                   "require_bill_photo", "max_distance_m",
                   "brand_color", "logo", "logo_url", "about", "phone", "whatsapp", "maps_url",
                   "instagram_url", "facebook_url", "youtube_url", "tiktok_url", "x_url",
                   "tier_silver_visits", "tier_gold_visits", "silver_perk", "gold_perk", "bookings_enabled"]
-        read_only_fields = ["shop_code"]
+        read_only_fields = ["shop_code", "is_demo"]
         extra_kwargs = {"logo": {"write_only": True, "required": False}}
 
 

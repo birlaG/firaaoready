@@ -39,6 +39,7 @@ git merge --ff-only "origin/$BRANCH"
 ./venv/bin/pip install -r requirements.txt
 ./venv/bin/python manage.py check
 ./venv/bin/python manage.py migrate --noinput
+./venv/bin/python manage.py seed_demo_shops
 ./venv/bin/python manage.py collectstatic --noinput
 sudo systemctl restart "$SERVICE"
 

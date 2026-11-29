@@ -1,11 +1,13 @@
 """Tests for the v2 growth layer: boosts, perks, referrals, tiers, segments, bookings, feedback, campaigns."""
 from io import BytesIO
+from io import StringIO
 from datetime import timedelta
 from decimal import Decimal
 import json
 import tempfile
 import uuid
 
+from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
 from django.test import override_settings
@@ -57,6 +59,44 @@ class GrowthBase(APITestCase):
         self.as_owner()
         self.client.post(f"/api/entries/{r.data['id']}/review/", {"action": "approve"})
         return r.data["id"]
+
+
+class SharedDemoShopTests(GrowthBase):
+    def test_seed_is_shared_category_complete_featureful_and_idempotent(self):
+        from . import blueprints
+
+        call_command("seed_demo_shops", stdout=StringIO())
+        demos = list(Business.objects.filter(is_demo=True).select_related("owner"))
+        self.assertEqual({shop.category for shop in demos}, set(blueprints.BLUEPRINTS))
+        for shop in demos:
+            self.assertTrue(shop.is_live, shop.category)
+            self.assertFalse(shop.owner.has_usable_password(), shop.category)
+            self.assertTrue(shop.programs.exists(), shop.category)
+            self.assertTrue(shop.offers.filter(active=True, items__isnull=False).exists(), shop.category)
+            self.assertTrue(shop.coin_program.enabled, shop.category)
+            self.assertTrue(shop.coin_rewards.filter(active=True).exists(), shop.category)
+            self.assertTrue(shop.scratch_campaign.active, shop.category)
+            self.assertTrue(shop.spin_wheels.filter(active=True, segments__isnull=False).exists(), shop.category)
+            self.assertEqual(shop.bookings_enabled, bool(blueprints.BLUEPRINTS[shop.category].get("services")))
+
+        expected_codes = {shop.shop_code for shop in demos}
+        for mobile in ("9100000901", "9100000902"):
+            token = self.login(mobile, "customer")
+            self.client.credentials(HTTP_AUTHORIZATION=token)
+            discovery = self.client.get("/api/shops/discover/")
+            self.assertEqual(discovery.status_code, 200)
+            self.assertEqual({row["shop_code"] for row in discovery.data["shops"]} & expected_codes, expected_codes)
+            self.assertEqual({row["key"] for row in discovery.data["categories"]}, set(blueprints.BLUEPRINTS))
+
+        filtered = self.client.get("/api/shops/discover/?category=cafe")
+        self.assertEqual({row["category"] for row in filtered.data["shops"]}, {"cafe"})
+        self.assertTrue(all(row["category_emoji"] for row in filtered.data["shops"]))
+        self.assertTrue(all(row["is_demo"] for row in filtered.data["shops"]))
+
+        item_count = ShopOfferItem.objects.filter(offer__business__is_demo=True).count()
+        call_command("seed_demo_shops", stdout=StringIO())
+        self.assertEqual(Business.objects.filter(is_demo=True).count(), len(blueprints.BLUEPRINTS))
+        self.assertEqual(ShopOfferItem.objects.filter(offer__business__is_demo=True).count(), item_count)
 
 
 class BoostTests(GrowthBase):

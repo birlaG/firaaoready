@@ -113,11 +113,16 @@ def create_program(request, code):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def discover_shops(request):
-    """Search live shops by name/address and optionally order them by customer distance."""
+    """Search live shops and the shared demo catalogue by name, category, or distance."""
     query = str(request.GET.get("q", "")).strip()[:120]
+    category = str(request.GET.get("category", "")).strip()
+    if category and category not in blueprints.BLUEPRINTS:
+        raise ValidationError({"category": "Choose a valid shop category."})
     shops = Business.objects.filter(status="active")
     if query:
         shops = shops.filter(Q(name__icontains=query) | Q(address__icontains=query) | Q(category__icontains=query))
+    if category:
+        shops = shops.filter(category=category)
     try:
         lat = float(request.GET.get("lat")) if request.GET.get("lat") else None
         lng = float(request.GET.get("lng")) if request.GET.get("lng") else None
@@ -127,7 +132,10 @@ def discover_shops(request):
     joined_ids = set()
     if request.user.is_authenticated:
         joined_ids = set(request.user.profiles.filter(hidden_from_customer=False).values_list("business_id", flat=True))
-    businesses = list(shops.select_related("owner").order_by("name")[:200])
+    businesses = (
+        list(shops.filter(is_demo=False).select_related("owner").order_by("name")[:200])
+        + list(shops.filter(is_demo=True).select_related("owner").order_by("category", "name")[:50])
+    )
     rating_rows = Feedback.objects.filter(
         profile__business_id__in=[biz.id for biz in businesses]
     ).filter(
@@ -150,6 +158,7 @@ def discover_shops(request):
         out.append({
             "name": biz.name, "category": biz.category, "tagline": biz.tagline,
             "category_label": category["label"], "category_label_hi": category["hi"],
+            "category_emoji": category["emoji"], "is_demo": biz.is_demo,
             "address": biz.address, "shop_code": biz.shop_code, "brand_color": biz.brand_color,
             "logo_url": biz.logo.url if biz.logo else "", "lat": biz.lat, "lng": biz.lng,
             "distance_km": round(distance_km, 1) if distance_km is not None else None,
@@ -159,7 +168,9 @@ def discover_shops(request):
         })
     if lat is not None and lng is not None:
         out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] if x["distance_km"] is not None else 0, x["name"]))
-    return Response({"shops": out})
+    categories = [{"key": key, "label": data["label"], "label_hi": data["hi"], "emoji": data["emoji"]}
+                  for key, data in blueprints.BLUEPRINTS.items()]
+    return Response({"shops": out, "categories": categories})
 
 
 @api_view(["GET"])
@@ -173,6 +184,7 @@ def public_business(request, code):
     category = blueprints.BLUEPRINTS.get(biz.category, blueprints.BLUEPRINTS["other"])
     data["category_label"] = category["label"]
     data["category_label_hi"] = category["hi"]
+    data["category_emoji"] = category["emoji"]
     rating = Feedback.objects.filter(profile__business=biz).filter(
         Q(entry__status="approved") | Q(booking__status="completed")
     ).aggregate(average=Avg("rating"), count=Count("id"))

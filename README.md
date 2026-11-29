@@ -2,6 +2,13 @@
 
 # OFFLet
 
+## Shared customer demo shops
+Deployments seed a shared, category-wise demo catalogue for customers. Demo listings are visibly marked, use sample-only offers and rewards, and have no real shop contact or location details. The seed command is safe to rerun:
+
+```sh
+python manage.py seed_demo_shops
+```
+
 ## Deploy
 OFFLet runs directly on Ubuntu without Docker. See **[GUIDE.md](GUIDE.md)** for step-by-step Contabo setup for `offlet.in`, Nginx/HTTPS, backups, upgrades, and rollback. Once installed, upgrade with `bash ./deploy/deploy.sh`.
 
