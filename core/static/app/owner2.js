@@ -61,10 +61,16 @@
           const price = Number(item.price);
           const current = offer.offer_type === 'fixed_price' ? Number(item.offer_price) :
             offer.offer_type === 'percent_off' ? price * (1 - Number(offer.value) / 100) : null;
-          return h('div.li', item.image ? h('img.offer-thumb', { src: item.image, alt: item.name }) : null,
-            h('div.grow', h('b', item.name), offer.offer_type === 'bogo'
-              ? h('div.small.muted', t('Price: {p}', { p: FX.rupee(price) }))
-              : h('div.offer-price', h('b', FX.rupee(current)), h('del', FX.rupee(price)))));
+          const image = item.image
+            ? h('img.offer-thumb', { src: item.image, alt: item.name, loading: 'lazy', decoding: 'async' })
+            : h('div.offer-thumb-placeholder', { 'aria-hidden': 'true' }, '✦');
+          const savings = offer.offer_type === 'bogo' ? 0 : Math.max(0, price - current);
+          return h('div.offer-admin-item', image,
+            h('div.offer-admin-copy', h('b.offer-item-name', item.name),
+              h('div.offer-price', offer.offer_type === 'bogo'
+                ? [h('b', FX.rupee(price)), h('span.offer-saving', t('Buy 1 get 1'))]
+                : [h('b', FX.rupee(current)), h('del', FX.rupee(price)),
+                  savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null])));
         }))) : [empty('No offers yet', 'Add an offer to show it to everyone on your shop page.')]));
     };
     const save = h('button.btn.lg.gold.block', { onclick: e => busy(e.target, async () => {

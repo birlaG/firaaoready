@@ -314,7 +314,11 @@
   async function busy(btn, fn) {
     if (btn.disabled) return;
     btn.disabled = true;
-    try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+    btn.setAttribute('aria-busy', 'true');
+    try { return await fn(); } catch (e) { toast(e.message, true); } finally {
+      btn.disabled = false;
+      btn.removeAttribute('aria-busy');
+    }
   }
   Object.assign(FX, { toast, activityToast, modal, confirmBox, busy });
 
@@ -417,7 +421,15 @@
     return { close };
   };
   FX.ring = function (pct, mid, sub, size) {
-    const r = 40, C = 2 * Math.PI * r, wrap = h('div.ring-wrap', { style: { '--sz': (size || 92) + 'px' }, role: 'img', 'aria-label': Math.round(pct) + '%' });
+    const value = Math.round(Math.max(0, Math.min(100, pct)));
+    const r = 40, C = 2 * Math.PI * r, wrap = h('div.ring-wrap', {
+      style: { '--sz': (size || 92) + 'px' },
+      role: 'progressbar',
+      'aria-label': t('{n}% complete', { n: value }),
+      'aria-valuemin': '0',
+      'aria-valuemax': '100',
+      'aria-valuenow': String(value)
+    });
     wrap.innerHTML = '<svg viewBox="0 0 100 100" aria-hidden="true"><circle class="bg" cx="50" cy="50" r="' + r + '"/><circle class="fg" cx="50" cy="50" r="' + r + '" stroke-dasharray="' + C + '" stroke-dashoffset="' + C + '"/></svg>';
     wrap.appendChild(h('div.mid', h('span', mid), sub ? h('small', sub) : null));
     requestAnimationFrame(() => requestAnimationFrame(() => { wrap.querySelector('.fg').style.strokeDashoffset = String(C * (1 - Math.max(0, Math.min(100, pct)) / 100)); }));
@@ -432,7 +444,8 @@
     { id: 'very-small', scale: 0.8, label: 'Very small' },
     { id: 'small', scale: 0.9, label: 'Small' },
     { id: 'medium', scale: 1, label: 'Medium' },
-    { id: 'large', scale: 1.1, label: 'Large' }
+    { id: 'large', scale: 1.1, label: 'Large' },
+    { id: 'extra-large', scale: 1.2, label: 'Extra large' }
   ];
   const DESIGN_IDS = ['minimal', 'aurora', 'brutal', 'midnight', 'organic'];
   FX.designIcon = design => '/icon.svg?design=' + encodeURIComponent(design || document.documentElement.dataset.design || 'minimal');
@@ -466,6 +479,12 @@
     const next = TEXT_SIZES[(current + 1) % TEXT_SIZES.length];
     localStorage.fx_font_size = next.id;
     textSize = applyTextSize(next.id);
+    const control = $('#textSize');
+    if (control) {
+      const label = t('Text size: {size}', { size: t(next.label) });
+      control.setAttribute('aria-label', label);
+      control.title = label;
+    }
     FX.toast(t('Text size: {size}', { size: t(next.label) }));
   };
   FX.skel = () => h('div.skels', h('div.skel.title'), h('div.skel.card'), h('div.skel.card'), h('div.skel.line', { style: 'width:70%' }));
@@ -506,6 +525,12 @@
     tabs.replaceChildren(...main.map(i => navLink(i)));
     if (rest.length) tabs.appendChild(h('button.nav', { onclick: () => { const m = modal(t('More'), h('div.stack.s', rest.map(i => navLink(i)))); m.el.classList.add('more'); } }, ico('more'), t('More')));
     const bell = $('#bellDot'); if (bell) { bell.textContent = S.unread > 9 ? '9+' : S.unread; bell.hidden = !S.unread; }
+    const notificationButton = $('#notificationToggle');
+    if (notificationButton) {
+      const label = S.unread ? t('Notifications: {n} unread', { n: S.unread }) : t('Notifications');
+      notificationButton.setAttribute('aria-label', label);
+      notificationButton.title = label;
+    }
   }
   function layout() {
     const root = $('#root');
@@ -520,8 +545,13 @@
       h('div', h('header.top', h('a.logo', { href: '#/' }, h('img', { src: FX.designIcon(), alt: '' }), 'OFFLet'), shopSwitch, h('div.grow'),
         h('button.btn.ghost.sm', { onclick: () => { FX.setLang(FX.lang === 'hi' ? 'en' : 'hi'); FX.start(true); } }, FX.lang === 'hi' ? 'English' : 'हिन्दी'),
         designTool,
-        h('button.iconbtn', { 'aria-label': t('Text size'), onclick: FX.cycleTextSize, style: 'font-weight:800;font-size:calc(13px * var(--font-scale, .8))' }, 'Aa'),
-        h('button.iconbtn', { 'aria-label': t('Notifications'), onclick: FX.inbox }, ico('bell'), h('span.dot#bellDot', { hidden: true }))),
+        h('button.iconbtn#textSize', {
+          'aria-label': t('Text size: {size}', { size: t(textSize.label) }),
+          title: t('Text size: {size}', { size: t(textSize.label) }),
+          onclick: FX.cycleTextSize,
+          style: 'font-weight:800;font-size:calc(13px * var(--font-scale, .8))'
+        }, 'Aa'),
+        h('button.iconbtn#notificationToggle', { 'aria-label': t('Notifications'), onclick: FX.inbox }, ico('bell'), h('span.dot#bellDot', { hidden: true }))),
         h('main#view')),
       h('nav.tabs', { 'aria-label': 'Main' })));
     drawNav();
@@ -561,20 +591,9 @@
     const dec = () => { S.unread = Math.max(0, (S.unread || 0) - 1); drawNav(); };
     try {
       const items = await api('notifications/');
-      if (items.some(n => !n.read)) {
-        try {
-          await api('notifications/read/', 'POST', {});
-          items.forEach(n => { n.read = true; });
-          S.unread = 0;
-          drawNav();
-        } catch (e) {
-          toast(e.message, true);
-        }
-      } else {
-        S.unread = 0;
-        drawNav();
-      }
       const unreadCount = items.filter(n => !n.read).length;
+      S.unread = unreadCount;
+      drawNav();
       summary.textContent = unreadCount
         ? t('{n} unread notification(s)', { n: unreadCount })
         : t('You’re all caught up.');

@@ -271,16 +271,27 @@
     return h('div.card.stack', h('h2', t('Shop offers')), biz.offers.map(offer => {
       const label = offer.offer_type === 'percent_off' ? Number(offer.value) + '% off' :
         offer.offer_type === 'fixed_price' ? t('Fixed price') : t('Buy 1 get 1');
-      const left = offer.ends_on ? Math.ceil((new Date(offer.ends_on + 'T23:59:59') - Date.now()) / 864e5) : null;
-      return h('div.offer-group.stack.s', h('div.row.between.wrap', h('span.offer-badge', label),
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const left = offer.ends_on ? Math.round((new Date(offer.ends_on + 'T00:00:00') - today) / 864e5) : null;
+      return h('div.offer-group.stack.s',
+        h('div.offer-group-head', h('div.stack.s', h('span.offer-badge', label),
+          offer.title ? h('b.offer-title', offer.title) : null),
         left != null ? h('span.offer-left' + (left <= 2 ? '.hot' : ''), left <= 0 ? t('Ends today') : left === 1 ? t('1 day left') : t('{n} days left', { n: left })) : null),
-        offer.title ? h('b.offer-title', offer.title) : null,
         h('div.offer-customer-items', offer.items.map(item => {
-        const price = Number(item.price), current = offer.offer_type === 'percent_off' ? price * (1 - Number(offer.value) / 100) : Number(item.offer_price);
-        return h('div.offer-customer-item', item.image ? h('img.offer-thumb', { src: item.image, alt: item.name }) : null,
-          h('div.grow', h('b', item.name), h('div.offer-price',
-            offer.offer_type === 'fixed_price' || offer.offer_type === 'percent_off' ? h('b', FX.rupee(current)) : null,
-            offer.offer_type === 'fixed_price' || offer.offer_type === 'percent_off' ? h('del', FX.rupee(price)) : h('b', FX.rupee(price)))));
+          const price = Number(item.price);
+          const discounted = offer.offer_type !== 'bogo';
+          const current = offer.offer_type === 'percent_off' ? price * (1 - Number(offer.value) / 100) : Number(item.offer_price);
+          const savings = Math.max(0, price - current);
+          const image = item.image
+            ? h('img.offer-thumb', { src: item.image, alt: item.name, loading: 'lazy', decoding: 'async' })
+            : h('div.offer-thumb-placeholder', { 'aria-hidden': 'true' }, '✦');
+          return h('article.offer-customer-item', image,
+            h('div.offer-customer-copy', h('b.offer-item-name', item.name),
+              h('div.offer-price', discounted
+                ? [h('b', FX.rupee(current)), h('del', FX.rupee(price)),
+                  savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null]
+                : [h('b', FX.rupee(price)), h('span.offer-saving', t('Buy 1 get 1'))])));
       })));
     }));
   }
@@ -484,7 +495,14 @@
     const coinCollect = coinPurchaseCard(me.coins, biz, () => refreshShop(biz.shop_code));
     const list = me.tasks.map(tk => h('div.task' + (pend.length ? '.waiting' : ''), h('div.row.between', h('b', tk.title), tk.repeatable && tk.completed ? pill(t('Earned {n}x', { n: tk.completed }), 'ok') : null),
       stampRow(tk.current, tk.target, tk.type, true) || null,
-      h('div.bar', h('i', { style: { width: tk.pct + '%' } })),
+      h('div.bar', {
+        role: 'progressbar',
+        'aria-label': tk.title,
+        'aria-valuemin': '0',
+        'aria-valuemax': '100',
+        'aria-valuenow': String(Math.round(Math.max(0, Math.min(100, tk.pct)))),
+        'aria-valuetext': FX.fmtVal(tk.type, tk.current) + ' / ' + FX.fmtVal(tk.type, tk.target)
+      }, h('i', { style: { width: tk.pct + '%' } })),
       h('div.row.between', h('small.muted', FX.fmtVal(tk.type, tk.current) + ' / ' + FX.fmtVal(tk.type, tk.target)), tk.rewards[0] ? h('small', '🎁 ' + tk.rewards[0].title) : null),
       claimBtn(biz, me, tk, live, seen),
       live && me.entries_left_today > 0 ? h('div.claim-note', me.approval_mode === 'auto' ? t('Approved instantly at this shop') : t('Scan the counter QR for instant approval')) : null));
@@ -658,7 +676,14 @@
     const pending = coins.redemptions.filter(r => r.status === 'pending');
     return h('div.card.stack.coin-card',
       h('div.coin-hero', h('div', h('small', t('Your coins')), h('div.coin-big', '🪙 ', h('span.num', String(coins.balance)))),
-        next ? h('div.coin-next', h('div.bar', h('i', { style: { width: next.pct + '%' } })),
+        next ? h('div.coin-next',
+          h('div.bar', {
+            role: 'progressbar',
+            'aria-label': t('{n} more coins to unlock {item}', { n: next.needed, item: next.title }),
+            'aria-valuemin': '0',
+            'aria-valuemax': String(next.cost),
+            'aria-valuenow': String(Math.min(coins.balance, next.cost))
+          }, h('i', { style: { width: next.pct + '%' } })),
           h('small', t('{n} more coins to unlock {item}', { n: next.needed, item: next.title }))) :
           coins.rewards.length ? h('small', '🎉 ' + t('You can afford every reward below')) : null),
       coinPurchaseCard(coins, biz, onChange),

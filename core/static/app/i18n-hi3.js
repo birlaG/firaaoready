@@ -5,6 +5,7 @@ Object.assign(window.FX_HI = window.FX_HI || {}, {
 "Small": "छोटा",
 "Medium": "मध्यम",
 "Large": "बड़ा",
+"Extra large": "बहुत बड़ा",
 "Modern minimal": "आधुनिक और सरल",
 "Aurora glass": "ऑरोरा ग्लास",
 "Neo-brutal pop": "नियो-ब्रूटल पॉप",
