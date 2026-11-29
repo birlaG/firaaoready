@@ -545,8 +545,8 @@
     customer: [['', 'Home', 'home'], ['rewards', 'Rewards', 'gift'], ['scan', 'Scan', 'scan'], ['bookings', 'Bookings', 'cal'], ['account', 'Account', 'user']],
     staff: [['', 'Queue', 'check'], ['bookings', 'Bookings', 'cal'], ['counter', 'Counter code', 'scan'], ['account', 'Account', 'user']],
     vendor: [['', 'Dashboard', 'home'], ['kit', 'Marketing kit', 'mega'], ['statements', 'Earnings', 'card'], ['account', 'Account', 'user']],
-    owner: [['', 'Today', 'home'], ['customers', 'Customers', 'users'], ['rewards', 'Rewards', 'gift'], ['bookings', 'Bookings', 'cal'],
-      ['spin', 'Spin & Win', 'pie'], ['campaigns', 'Offers', 'mega'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card'], ['account', 'Account', 'user']]
+    owner: [['', 'Today', 'home'], ['customers', 'Customers', 'users'], ['rewards', 'Rewards', 'gift'], ['campaigns', 'Offers', 'mega'],
+      ['bookings', 'Bookings', 'cal'], ['spin', 'Spin & Win', 'pie'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card'], ['account', 'Account', 'user']]
   };
   function navItems() {
     let items = NAV[S.role] || [];

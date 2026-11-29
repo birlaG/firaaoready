@@ -28,7 +28,11 @@
     const offerList = h('div.stack.s');
     const interestList = h('div.stack.s');
     const removeAll = h('button.btn.danger.sm', { onclick: async e => { if (await confirmBox(t('Turn off all offers? Customers will no longer see them.'), t('Turn off all'), true)) { await busy(e.target, async () => { await api('b/' + code() + '/offers/', 'DELETE'); await loadOffers(); }); } } }, t('Turn off all'));
-    const currentHeader = h('div.row.between.wrap', h('h3', t('Current offers')), removeAll);
+    const currentHeader = h('div.row.between.wrap', h('h3', t('Added offers')), removeAll);
+    const interestPanel = h('div.card.stack',
+      h('div.stack.s', h('h3', t('Offer requests')), h('p.small.muted', t('Customers who ask to buy an offer item appear here.'))),
+      interestList);
+    interestPanel.hidden = true;
     const rows = [];
     const newItem = () => ({ name: inp({ maxlength: 120, ph: 'Item name' }), price: inp({ type: 'number', min: '0.01', step: '0.01', ph: 'Price (₹)' }), offerPrice: inp({ type: 'number', min: '0.01', step: '0.01', ph: 'Offer price (₹)' }), image: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }) });
     const drawProducts = () => {
@@ -66,16 +70,27 @@
             ? h('img.offer-thumb', { src: item.image, alt: item.name, loading: 'lazy', decoding: 'async' })
             : h('div.offer-thumb-placeholder', { 'aria-hidden': 'true' }, '✦');
           const savings = offer.offer_type === 'bogo' ? 0 : Math.max(0, price - current);
+          const removeItem = h('button.btn.ghost.sm', {
+            onclick: async e => {
+              if (!await confirmBox(t('Remove this item? Any requests for it will also be removed.'), t('Remove item'), true)) return;
+              await busy(e.target, async () => {
+                await api('b/' + code() + '/offer-items/' + item.id + '/', 'DELETE');
+                await Promise.all([loadOffers(), loadOfferInterests()]);
+              });
+            }
+          }, t('Remove item'));
           return h('div.offer-admin-item', image,
             h('div.offer-admin-copy', h('b.offer-item-name', item.name),
               h('div.offer-price', offer.offer_type === 'bogo'
                 ? [h('b', FX.rupee(price)), h('span.offer-saving', t('Buy 1 get 1'))]
                 : [h('b', FX.rupee(current)), h('del', FX.rupee(price)),
-                  savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null])));
+                  savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null]),
+              removeItem));
         }))) : [empty('No offers yet', 'Add an offer to show it to everyone on your shop page.')]));
     };
     const loadOfferInterests = async () => {
       const interests = await api('b/' + code() + '/offer-interests/');
+      interestPanel.hidden = interests.length === 0;
       interestList.replaceChildren(...(interests.length ? interests.map(interest => {
         const status = interest.status === 'new' ? ['New request', 'info'] :
           interest.status === 'contacted' ? ['Contacted', 'warn'] : ['Closed', 'ok'];
@@ -93,7 +108,7 @@
             h('a.btn.ghost.sm', { href: 'tel:' + interest.mobile }, t('Call customer')),
             interest.status === 'new' ? h('button.btn.ghost.sm', { onclick: e => setStatus(e, 'contacted') }, t('Mark contacted')) : null,
             h('button.btn.ghost.sm', { onclick: e => setStatus(e, 'closed') }, t('Close request'))) : null);
-      }) : [empty('No offer requests yet', 'Customer requests to buy offer items will appear here.')]));
+      }) : []));
     };
     const save = h('button.btn.lg.gold.block', { onclick: e => busy(e.target, async () => {
       const items = rows.map(row => ({ name: row.name.value.trim(), price: row.price.value, offer_price: type.value === 'fixed_price' ? row.offerPrice.value : 0 }));
@@ -115,12 +130,12 @@
     await Promise.all([loadOffers(), loadOfferInterests()]);
     return h('div.stack.l', { style: 'max-width:680px' },
       h('div', h('h1', t('Shop offers')), h('p.muted', t('These offers are visible to everyone on your shop page, separate from rewards.'))),
-      h('div.card.stack', h('h3', t('Create an offer')), field('Offer type', type), discountField,
+      interestPanel,
+      h('div.card.stack', currentHeader, offerList),
+      h('div.card.stack', h('h3', t('Add offer items')), field('Offer type', type), discountField,
         h('div.g2', field('Offer name (optional)', offerTitle), field('Valid till (optional)', endsOn, 'Leave empty to keep it running until you turn it off.')),
         h('div.row.between', h('b', t('Items')), h('button.btn.ghost.sm', { onclick: () => { if (rows.length >= 20) return toast(t('Add up to 20 items per offer.')); rows.push(newItem()); drawProducts(); } }, '+ ' + t('Add item'))),
-        products, save),
-      h('div.card.stack', currentHeader, offerList),
-      h('div.card.stack', h('div.stack.s', h('h3', t('Offer requests')), h('p.small.muted', t('Customers who ask to buy an offer item appear here.'))), interestList));
+        products, save));
   };
 
   /* ---------- insights ---------- */

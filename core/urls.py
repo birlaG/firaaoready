@@ -57,6 +57,7 @@ urlpatterns = [
     path("b/<str:code>/feedback/", ev.feedback_list),
     path("b/<str:code>/offers/", ev.shop_offers),
     path("b/<str:code>/offers/<int:pk>/", ev.shop_offer_detail),
+    path("b/<str:code>/offer-items/<int:pk>/", ev.shop_offer_item_detail),
     path("b/<str:code>/offer-interests/", ev.offer_interests),
     path("b/<str:code>/offer-interests/<int:pk>/", ev.offer_interest_detail),
     path("b/<str:code>/boosts/", ev.boosts), path("boosts/<int:pk>/", ev.boost_detail),

@@ -304,6 +304,27 @@ class ShopOfferTests(GrowthBase):
         self.assertFalse(ShopOffer.objects.filter(pk=deleted_id).exists())
         self.assertTrue(ShopOffer.objects.filter(pk=remaining_id, business=self.biz).exists())
 
+    def test_owner_can_delete_one_offer_item_and_empty_offer_is_removed(self):
+        self.as_owner()
+        created = self.client.post(f"/api/b/{self.code}/offers/", {
+            "offer_type": "bogo", "items": json.dumps([
+                {"name": "Coffee", "price": "50"}, {"name": "Tea", "price": "30"},
+            ]),
+        }, format="multipart")
+        self.assertEqual(created.status_code, 201, created.data)
+        offer_id = created.data["id"]
+        coffee_id, tea_id = [item["id"] for item in created.data["items"]]
+
+        removed = self.client.delete(f"/api/b/{self.code}/offer-items/{coffee_id}/")
+        self.assertEqual(removed.status_code, 204)
+        remaining = self.client.get(f"/api/b/{self.code}/offers/").data
+        self.assertEqual(len(remaining), 1)
+        self.assertEqual([item["name"] for item in remaining[0]["items"]], ["Tea"])
+
+        removed = self.client.delete(f"/api/b/{self.code}/offer-items/{tea_id}/")
+        self.assertEqual(removed.status_code, 204)
+        self.assertFalse(ShopOffer.objects.filter(pk=offer_id).exists())
+
 
 class TierStreakSegmentTests(GrowthBase):
     def test_tier_ladder(self):

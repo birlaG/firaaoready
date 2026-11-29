@@ -579,6 +579,23 @@ def shop_offer_detail(request, code, pk):
     return Response(ShopOfferSerializer(offer).data)
 
 
+@api_view(["DELETE"])
+def shop_offer_item_detail(request, code, pk):
+    biz = _owner_biz(request, code)
+    item = get_object_or_404(
+        ShopOfferItem.objects.select_related("offer"),
+        pk=pk, offer__business=biz,
+    )
+    offer = item.offer
+    image = item.image.name if item.image else ""
+    item.delete()
+    if not offer.items.exists():
+        offer.delete()
+    if image:
+        default_storage.delete(image)
+    return Response(status=204)
+
+
 def _offer_interest_data(interest):
     user = interest.profile.user
     item = interest.item
