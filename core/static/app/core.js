@@ -863,12 +863,12 @@
   };
 
   /* ---------------- auth ---------------- */
-  FX.authScreen = function (o) {
+  FX.authScreen = function (o = {}) {
     const q = new URLSearchParams(location.search), vref = location.pathname.startsWith('/b/') ? '' : q.get('ref');  // on shop pages ?ref= is a friend's code, not a partner's
     if (vref) localStorage.ref = vref;
     let mode = o.mode || (vref ? 'register' : 'login'), role = o.role || (vref ? 'owner' : 'customer');
     const box = h('div.form');
-    const wrap = h('div.auth', h('section.hero', h('a.logo', { href: '/app/', style: 'color:#fff' }, h('img', { src: FX.designIcon(), alt: '' }), 'OFFLet'),
+    const wrap = h('div.auth', h('section.hero',
       h('h1', t('Give customers a reason to come back.')),
       h('p', t('Loyalty rewards and bookings for local businesses. Customers scan a QR code. No app needed.')),
       h('div.demo-card', h('div.row.between', h('b', 'Chai Point'), h('span.pill.gold', t('Gold'))), h('div.stamps', [1, 2, 3, 4, 5, 6].map(i => h('div.stamp' + (i <= 4 ? '.on' : '') + (i === 6 ? '.gift' : ''), i <= 4 ? h('span', '✓') : i === 6 ? h('span', '🎁') : null))), h('small', t('2 more visits for a free chai')))), box);
@@ -898,8 +898,10 @@
         mode === 'register' ? h('label.check', agree, h('span', t('I agree to the '), h('a', { href: '/terms/', target: '_blank' }, t('Terms')), ' ', t('and'), ' ', h('a', { href: '/privacy/', target: '_blank' }, t('Privacy Policy')))) : null,
         err, go,
         mode === 'login' ? h('button.btn.ghost', { type: 'button', onclick: forgot }, t('Forgot password')) : null);
-      box.replaceChildren(h('h2', t(mode === 'login' ? 'Welcome back' : 'Create your account')),
-        h('div.seg', { role: 'tablist' }, ['login', 'register'].map(m => h('button', { type: 'button', role: 'tab', 'aria-selected': String(m === mode), onclick: () => { mode = m; draw(); } }, t(m === 'login' ? 'Log in' : 'Register')))), form);
+      const content = [h('h2', t(mode === 'login' ? 'Welcome back' : 'Create your account')),
+        h('div.seg', { role: 'tablist' }, ['login', 'register'].map(m => h('button', { type: 'button', role: 'tab', 'aria-selected': String(m === mode), onclick: () => { mode = m; draw(); } }, t(m === 'login' ? 'Log in' : 'Register')))), form];
+      if (o.afterForm) content.push(o.afterForm);
+      box.replaceChildren(...content);
     }
     function forgot() {
       const mobile = inp({ type: 'tel', ph: '10-digit mobile number' }), otp = inp({ inputmode: 'numeric', ph: '6-digit code', maxlength: 6 }), npw = inp({ type: 'password', ph: 'New password' });

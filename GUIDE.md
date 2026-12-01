@@ -257,6 +257,10 @@ Open `https://offlet.in/app/` and `https://offlet.in/admin/`. Resolve all produc
 
 Before public launch, test the full owner/shop/customer/purchase/reward flows, mobile behavior, profile and bill-photo uploads, password reset, deletion, payment webhooks, and backups/restores. Review `/privacy/`, `/terms/`, `/refund/`, `/pricing/`, and `/contact/`; have a lawyer review legal terms and a CA review invoices/tax treatment.
 
+## Search-engine setup
+
+The public homepage and informational pages include canonical URLs, social previews and structured data. Check `https://offlet.in/robots.txt` and `https://offlet.in/sitemap.xml` after deployment, then submit the sitemap in Google Search Console and Bing Webmaster Tools. Keep `BASE_URL=https://offlet.in` in production so canonical and sitemap URLs use the public domain. The app, shop previews, invoices and print tools are excluded from indexing. Metadata improves crawlability and previews but cannot guarantee a search position; useful, original content, genuine links and a complete Google Business Profile also matter.
+
 ## 8. Push code updates and upgrade OFFLet
 
 On your development computer, run tests and commit the reviewed code/migrations, then push to the Git branch used for deployment (default `firaao-deploy`):

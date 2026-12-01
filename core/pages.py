@@ -1,4 +1,6 @@
+import json
 from pathlib import Path
+from xml.sax.saxutils import escape as xml_escape
 
 import segno
 
@@ -45,7 +47,46 @@ DESIGN_BRANDING = {
     "organic": {"brand": "#47785b", "background": "#f5f7ef", "icon_start": "#79a985",
                 "icon_end": "#345a43", "icon_accent": "#d8a84e"},
 }
-ASSET_VERSION = "2.6.31"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.33"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+SEO_TITLE = "OFFLet | Digital Loyalty Rewards for Local Shops"
+SEO_DESCRIPTION = ("OFFLet helps local shops bring customers back with digital loyalty cards, QR-code rewards, "
+                  "bookings and offers. Start a free trial with no app to install.")
+SEO_IMAGE_PATH = "/static/app/offlet-icon-512.png"
+
+
+def _site_url(path="/"):
+    base = settings.BASE_URL.rstrip("/") or "https://offlet.in"
+    return f"{base}{path if path.startswith('/') else '/' + path}"
+
+
+def _seo_markup(title, description, canonical, robots="index,follow", structured_data=None):
+    image = _site_url(SEO_IMAGE_PATH)
+    tags = (
+        f'<meta name="description" content="{escape(description)}">'
+        f'<meta name="robots" content="{escape(robots)}">'
+        f'<link rel="canonical" href="{escape(canonical)}">'
+        f'<meta property="og:type" content="website">'
+        f'<meta property="og:site_name" content="OFFLet">'
+        f'<meta property="og:title" content="{escape(title)}">'
+        f'<meta property="og:description" content="{escape(description)}">'
+        f'<meta property="og:url" content="{escape(canonical)}">'
+        f'<meta property="og:image" content="{escape(image)}">'
+        f'<meta property="og:image:width" content="512">'
+        f'<meta property="og:image:height" content="512">'
+        f'<meta property="og:image:alt" content="OFFLet digital loyalty rewards">'
+        f'<meta property="og:locale" content="en_IN">'
+        f'<meta name="twitter:card" content="summary">'
+        f'<meta name="twitter:title" content="{escape(title)}">'
+        f'<meta name="twitter:description" content="{escape(description)}">'
+        f'<meta name="twitter:image" content="{escape(image)}">'
+    )
+    if structured_data:
+        payload = json.dumps(structured_data, ensure_ascii=False)
+        for character, replacement in (("&", "\\u0026"), ("<", "\\u003c"), (">", "\\u003e"),
+                                      ("\u2028", "\\u2028"), ("\u2029", "\\u2029")):
+            payload = payload.replace(character, replacement)
+        tags += f'<script type="application/ld+json">{payload}</script>'
+    return tags
 
 
 def _active_design():
@@ -54,22 +95,70 @@ def _active_design():
 
 
 def shell(request, code=None):
-    """Single-page app shell. For /b/<code>/ we inject Open Graph tags so the QR/WhatsApp link shows a proper card."""
+    """Render the app shell with indexable homepage metadata and noindex shop/app routes."""
     design = _active_design()
     palette = DESIGN_BRANDING[design]
     html = (WEB / "app.html").read_text(encoding="utf-8").replace("{{V}}", ASSET_VERSION)
     html = html.replace("{{BRAND}}", palette["brand"])
     html = html.replace("{{DESIGN}}", escape(design))
-    meta = ""
+    title, description = SEO_TITLE, SEO_DESCRIPTION
+    canonical = _site_url("/")
+    robots = "index,follow"
+    structured_data = None
     if code:
         b = Business.objects.filter(shop_code=code).first()
         if b and b.is_live:
-            title = escape(f"{b.name} Rewards")
-            desc = escape(b.tagline or f"Earn rewards every time you visit {b.name}. Join in 10 seconds.")
-            meta = (f'<title>{title}</title><meta property="og:title" content="{title}">'
-                    f'<meta property="og:description" content="{desc}"><meta name="description" content="{desc}">'
-                    f'<meta name="theme-color" content="{escape(b.brand_color or OFFLET_BRAND)}">')
-    return HttpResponse(html.replace("<!--META-->", meta), content_type="text/html")
+            title = f"{b.name} | OFFLet rewards"
+            description = b.tagline or f"Earn rewards every time you visit {b.name}. Join in 10 seconds."
+            canonical = _site_url(request.path)
+            robots = "noindex,follow"
+        else:
+            canonical = _site_url(request.path)
+            robots = "noindex,nofollow"
+    elif request.path != "/":
+        canonical = _site_url("/" if request.path == "/app/" else request.path)
+        robots = "noindex,follow"
+    else:
+        org_id = canonical + "#organization"
+        structured_data = {
+            "@context": "https://schema.org",
+            "@graph": [
+                {"@type": "Organization", "@id": org_id, "name": "OFFLet", "url": canonical,
+                 "logo": {"@type": "ImageObject", "url": _site_url(SEO_IMAGE_PATH)}},
+                {"@type": "WebSite", "@id": canonical + "#website", "name": "OFFLet", "url": canonical,
+                 "inLanguage": "en-IN", "publisher": {"@id": org_id}},
+                {"@type": "SoftwareApplication", "name": "OFFLet", "url": canonical,
+                 "applicationCategory": "BusinessApplication", "operatingSystem": "Web browser",
+                 "description": SEO_DESCRIPTION, "publisher": {"@id": org_id}},
+            ],
+        }
+    meta = _seo_markup(title, description, canonical, robots, structured_data)
+    if code and b and b.is_live:
+        meta += f'<meta name="theme-color" content="{escape(b.brand_color or OFFLET_BRAND)}">'
+    html = html.replace("<!--SEO_TITLE-->", escape(title)).replace("<!--SEO-->", meta)
+    response = HttpResponse(html, content_type="text/html")
+    response["X-Robots-Tag"] = robots.replace(",", ", ")
+    return response
+
+
+def robots_txt(request):
+    content = (f"User-agent: *\nAllow: /\nDisallow: /admin/\nDisallow: /api/\n"
+               f"Disallow: /healthz\nSitemap: {_site_url('/sitemap.xml')}\n")
+    response = HttpResponse(content, content_type="text/plain; charset=utf-8")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
+
+
+def sitemap_xml(request):
+    paths = ("/", "/about/", "/pricing/", "/contact/", "/privacy/", "/terms/",
+             "/refund/", "/shipping-delivery/")
+    urls = "".join(f"<url><loc>{xml_escape(_site_url(path))}</loc></url>" for path in paths)
+    content = ('<?xml version="1.0" encoding="UTF-8"?>'
+               '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
+               f"{urls}</urlset>")
+    response = HttpResponse(content, content_type="application/xml; charset=utf-8")
+    response["Cache-Control"] = "public, max-age=3600"
+    return response
 
 
 def _domain_qr_svg():
@@ -98,14 +187,18 @@ def classic(request):
     html = (WEB / "app_classic.html").read_text(encoding="utf-8")
     html = html.replace("</head>", '<style>.brand-mark{background:url("/icon.svg") center/cover no-repeat}.brand-mark svg{display:none}</style></head>', 1)
     html = html.replace("</body>", f'<script src="/static/app/install.js?v={ASSET_VERSION}"></script></body>')
-    return HttpResponse(html, content_type="text/html")
+    response = HttpResponse(html, content_type="text/html")
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 def print_card(request, code):
     """Counter / reception-desk card: shop profile + QR only (no bills)."""
     b = get_object_or_404(Business, shop_code=code)
     if b.sub_state == "expired":
-        return HttpResponse("Subscription expired. Renew to download the print kit.", status=402)
+        response = HttpResponse("Subscription expired. Renew to download the print kit.", status=402)
+        response["X-Robots-Tag"] = "noindex, nofollow"
+        return response
     size = request.GET.get("size", "a6")
     page, reps = SIZES.get(size, SIZES["a6"])
     bw = request.GET.get("bw") == "1"
@@ -113,10 +206,12 @@ def print_card(request, code):
     theme = CATEGORY_THEMES.get(b.category, CATEGORY_THEMES["other"])
     qr = segno.make(f"{settings.BASE_URL}/b/{b.shop_code}", error="m").svg_inline(
         scale=6, border=2, dark="#000", light="#fff")
-    return render(request, "print.html", {"b": b, "qr": mark_safe(qr), "page": page, "size": size,
-                  "panels": range(reps), "bw": bw, "tent": size == "tent",
-                  "lang_hi": lang_hi, "theme": theme,
-                  "category_label": theme["hindi"] if lang_hi else theme["label"]})
+    response = render(request, "print.html", {"b": b, "qr": mark_safe(qr), "page": page, "size": size,
+                      "panels": range(reps), "bw": bw, "tent": size == "tent",
+                      "lang_hi": lang_hi, "theme": theme,
+                      "category_label": theme["hindi"] if lang_hi else theme["label"]})
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 def healthz(request):
@@ -204,4 +299,6 @@ def partner_flyer(request, code):
 <div style="font-size:13pt">Code {escape(v.code)}</div></div></div>
 <div class="by">{escape(t["by"])}: {escape(v.user.first_name)}</div>
 <p class="np"><button onclick="print()">Print</button> <a href="?lang={'en' if lang == 'hi' else 'hi'}">{'English' if lang == 'hi' else 'हिन्दी'}</a></p></div></body></html>"""
-    return HttpResponse(html)
+    response = HttpResponse(html)
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response

@@ -978,7 +978,7 @@ class HindiPrintTest(APITestCase):
                        "type": "image/svg+xml", "purpose": "any"}, icons)
         app = self.client.get("/app/")
         self.assertContains(app, '<meta name="theme-color" content="#5e35b1">')
-        self.assertContains(app, '<title>OFFLet: rewards and repeat customers for local shops</title>')
+        self.assertContains(app, '<title>OFFLet | Digital Loyalty Rewards for Local Shops</title>')
         self.assertContains(app, 'rel="icon" href="/icon.svg?design=minimal"')
         self.assertContains(app, 'rel="apple-touch-icon" href="/static/app/offlet-icon-180.png"')
         self.assertContains(app, 'name="apple-mobile-web-app-status-bar-style"')

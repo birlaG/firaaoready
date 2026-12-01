@@ -135,7 +135,7 @@
   R[''] = async function () {
     const w = await api('me/wallet/');
     const code = inp({ ph: 'Shop code', maxlength: 12, 'aria-label': t('Shop code') });
-    const search = inp({ ph: 'Search shop name or area', maxlength: 120, 'aria-label': t('Search shops') });
+    const search = inp({ type: 'search', ph: 'Search shops, items or area', maxlength: 120, 'aria-label': t('Search shops and offers') });
     const categoryFilter = h('select.discover-category', {
       'aria-label': FX.lang === 'hi' ? 'श्रेणी के अनुसार दुकानें फ़िल्टर करें' : t('Filter shops by category')
     }, h('option', { value: '' }, FX.lang === 'hi' ? 'सभी श्रेणियाँ' : t('All categories')));
@@ -167,8 +167,11 @@
           s.distance_km != null ? h('small.pill', s.distance_km < 1 ? '< 1 km' : s.distance_km + ' km') : null),
         s.tagline ? h('small', s.tagline) : null,
           s.address ? h('small.muted', s.address) : null,
+          s.matched_items && s.matched_items.length ? h('div.row.wrap',
+            s.matched_items.map(item => h('span.pill.gold',
+              item.name + (Number(item.offer_price) > 0 ? ' · ' + FX.rupee(item.offer_price) : '')))) : null,
           h('div.row.wrap', h('span.pill', s.joined ? t('Joined') : t('View shop')),
-            s.is_demo ? h('span.pill.info', FX.lang === 'hi' ? 'डेमो' : 'DEMO') : null))) : [empty('No shops found', 'Try another name or area.')]));
+            s.is_demo ? h('span.pill.info', FX.lang === 'hi' ? 'डेमो' : 'DEMO') : null))) : [empty('No shops or offers found', 'Try a shop name, area or item name.')]));
       } catch (e) {
         discoverBox.replaceChildren(h('div.card', h('p.err', e.message)));
       }

@@ -17,7 +17,7 @@ from rest_framework.response import Response
 from . import services
 from . import blueprints
 from .models import (Vendor, Business, CustomerProfile, Feedback, Program, PurchaseEntry, Reward, Task, User,
-                     new_shop_code)
+                     ShopOffer, ShopOfferItem, new_shop_code)
 from .notify import announce_shop_customers
 from .serializers import (BusinessSerializer, CoinPurchaseSubmitSerializer, EntrySerializer, ProgramSerializer,
                           ShopOfferSerializer)
@@ -113,14 +113,27 @@ def create_program(request, code):
 @api_view(["GET"])
 @permission_classes([AllowAny])
 def discover_shops(request):
-    """Search live shops and the shared demo catalogue by name, category, or distance."""
+    """Search live shops and the shared demo catalogue by name, area, category, or offer item."""
     query = str(request.GET.get("q", "")).strip()[:120]
     category = str(request.GET.get("category", "")).strip()
     if category and category not in blueprints.BLUEPRINTS:
         raise ValidationError({"category": "Choose a valid shop category."})
     shops = Business.objects.filter(status="active")
+    today = timezone.localdate()
     if query:
-        shops = shops.filter(Q(name__icontains=query) | Q(address__icontains=query) | Q(category__icontains=query))
+        offer_matches = ShopOffer.objects.filter(
+            active=True
+        ).filter(
+            Q(ends_on__isnull=True) | Q(ends_on__gte=today)
+        ).filter(
+            Q(title__icontains=query) | Q(items__name__icontains=query)
+        ).values("business_id")
+        shops = shops.filter(
+            Q(name__icontains=query)
+            | Q(address__icontains=query)
+            | Q(category__icontains=query)
+            | Q(pk__in=offer_matches)
+        ).distinct()
     if category:
         shops = shops.filter(category=category)
     try:
@@ -133,8 +146,8 @@ def discover_shops(request):
     if request.user.is_authenticated:
         joined_ids = set(request.user.profiles.filter(hidden_from_customer=False).values_list("business_id", flat=True))
     businesses = (
-        list(shops.filter(is_demo=False).select_related("owner").order_by("name")[:200])
-        + list(shops.filter(is_demo=True).select_related("owner").order_by("category", "name")[:50])
+        list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items").order_by("name")[:200])
+        + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items").order_by("category", "name")[:50])
     )
     rating_rows = Feedback.objects.filter(
         profile__business_id__in=[biz.id for biz in businesses]
@@ -149,6 +162,26 @@ def discover_shops(request):
             continue
         rating = ratings.get(biz.id)
         category = blueprints.BLUEPRINTS.get(biz.category, blueprints.BLUEPRINTS["other"])
+        matched_items = []
+        if query:
+            for offer in biz.offers.all():
+                if not offer.active or (offer.ends_on and offer.ends_on < today):
+                    continue
+                offer_title_match = query.lower() in (offer.title or "").lower()
+                for item in offer.items.all():
+                    if offer_title_match or query.lower() in item.name.lower():
+                        matched_items.append({
+                            "name": item.name,
+                            "price": str(item.price),
+                            "offer_price": str(item.offer_price),
+                            "offer_type": offer.offer_type,
+                            "title": offer.title,
+                            "image_url": item.image.url if item.image else "",
+                        })
+                        if len(matched_items) >= 3:
+                            break
+                if len(matched_items) >= 3:
+                    break
         distance_km = None
         if lat is not None and lng is not None and biz.lat is not None and biz.lng is not None:
             rad = math.pi / 180
@@ -165,6 +198,7 @@ def discover_shops(request):
             "joined": biz.id in joined_ids,
             "rating_average": round(float(rating["average"]), 1) if rating else None,
             "rating_count": rating["count"] if rating else 0,
+            "matched_items": matched_items,
         })
     if lat is not None and lng is not None:
         out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] if x["distance_km"] is not None else 0, x["name"]))

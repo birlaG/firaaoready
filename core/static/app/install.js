@@ -77,7 +77,7 @@
     help.hidden = false;
   };
 
-  action.addEventListener("click", async () => {
+  const install = async () => {
     if (!deferredPrompt) {
       showInstructions();
       return;
@@ -93,7 +93,19 @@
       console.error("Could not open the OFFLet install prompt.", error);
       showInstructions();
     }
-  });
+  };
+  action.addEventListener("click", install);
+  FX.installApp = () => {
+    dismissed = false;
+    banner.hidden = false;
+    if (installed()) {
+      help.textContent = "OFFLet is already installed on this device.";
+      help.hidden = false;
+      return;
+    }
+    return install();
+  };
+  FX.isAppInstalled = installed;
   banner.querySelector(".install-prompt-close").addEventListener("click", () => {
     dismissed = true;
     updateVisibility();

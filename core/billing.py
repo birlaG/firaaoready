@@ -378,8 +378,10 @@ def invoice(request, token):
     p = get_object_or_404(Payment, pk=pk, status="paid")
     gross = Decimal(p.amount) / 100
     base = (gross * 100 / (100 + settings.GST_RATE)).quantize(Decimal("0.01"))
-    return render(request, "invoice.html", {"p": p, "seller": settings.SELLER, "rate": settings.GST_RATE,
-                  "gross": gross, "base": base, "gst": gross - base})
+    response = render(request, "invoice.html", {"p": p, "seller": settings.SELLER, "rate": settings.GST_RATE,
+                      "gross": gross, "base": base, "gst": gross - base})
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 def plan_id(plan):

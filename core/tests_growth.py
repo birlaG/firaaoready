@@ -7,6 +7,7 @@ import json
 import tempfile
 import uuid
 
+from django.conf import settings
 from django.core.management import call_command
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.utils import timezone
@@ -62,6 +63,32 @@ class GrowthBase(APITestCase):
 
 
 class SharedDemoShopTests(GrowthBase):
+    def test_discover_searches_active_offer_item_names(self):
+        offer = ShopOffer.objects.create(
+            business=self.biz,
+            offer_type="fixed_price",
+            value=Decimal("0"),
+            title="Lunch special",
+            active=True,
+        )
+        ShopOfferItem.objects.create(
+            offer=offer,
+            name="Masala Dosa",
+            price=Decimal("90"),
+            offer_price=Decimal("70"),
+        )
+
+        discovered = self.client.get("/api/shops/discover/?q=Masala")
+        self.assertEqual(discovered.status_code, 200)
+        shop = next(row for row in discovered.data["shops"] if row["shop_code"] == self.code)
+        self.assertEqual(shop["matched_items"][0]["name"], "Masala Dosa")
+        self.assertEqual(shop["matched_items"][0]["offer_price"], "70.00")
+
+        offer.active = False
+        offer.save(update_fields=["active"])
+        discovered = self.client.get("/api/shops/discover/?q=Masala")
+        self.assertFalse(any(row["shop_code"] == self.code for row in discovered.data["shops"]))
+
     def test_seed_is_shared_category_complete_featureful_and_idempotent(self):
         from . import blueprints
 
@@ -684,6 +711,8 @@ class WalletBlueprintBrandingTests(GrowthBase):
         Business.objects.filter(pk=self.biz.pk).update(name='<b>"x"</b>')
         html = self.client.get(f"/b/{self.code}/").content.decode()
         self.assertIn('property="og:title"', html)
+        self.assertIn('<meta name="robots" content="noindex,follow">', html)
+        self.assertIn(f'<link rel="canonical" href="{settings.BASE_URL.rstrip("/")}/b/{self.code}/">', html)
         self.assertNotIn('<b>"x"</b>', html)
 
 

@@ -32,7 +32,7 @@ class AppAppearanceTests(APITestCase):
                 shell = self.client.get("/app/")
                 self.assertContains(shell, f'<meta name="theme-color" content="{brand}">')
                 self.assertContains(shell, f'/icon.svg?design={design}')
-                self.assertContains(shell, "<title>OFFLet: rewards and repeat customers for local shops</title>")
+                self.assertContains(shell, "<title>OFFLet | Digital Loyalty Rewards for Local Shops</title>")
                 manifest = self.client.get("/manifest.json").json()
                 self.assertEqual(manifest["theme_color"], brand)
                 self.assertEqual(manifest["background_color"], "#ffffff")
@@ -49,7 +49,7 @@ class AppAppearanceTests(APITestCase):
         self.assertContains(shell, '<strong class="startup-title" aria-label="OFFLet">')
         self.assertContains(shell, '<span class="startup-off" aria-hidden="true">OFF</span>')
         self.assertContains(shell, '<span class="startup-let" aria-hidden="true">Let</span>')
-        self.assertContains(shell, 'src="/static/app/offlet-gift-box.svg?v=2.6.29"')
+        self.assertContains(shell, 'src="/static/app/offlet-gift-box.svg?v=2.6.30"')
         self.assertContains(shell, '<div id="root"></div>')
         self.assertContains(shell, "Promise.all([splashMinimum,appReady])")
         for element in ("startup-mark", "startup-feature", "startup-tagline", "startup-loader"):

@@ -162,6 +162,7 @@ def export_csv(request, token):
     safe = lambda v: ("'" + str(v)) if str(v)[:1] in "=+-@" else str(v)  # CSV formula-injection guard
     r = HttpResponse(content_type="text/csv")
     r["Content-Disposition"] = f'attachment; filename="{biz.shop_code}-customers.csv"'
+    r["X-Robots-Tag"] = "noindex, nofollow"
     w = csv.writer(r)
     w.writerow(["name", "mobile", "visits", "last_visit", "joined"])
     for c in _customers(biz).order_by("-visits"):
