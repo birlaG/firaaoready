@@ -6,6 +6,9 @@ import mimetypes
 from . import models
 from .billing import mark_paid, revoke_period
 from .notify import push
+
+admin.site.index_template = "admin/offlet_index.html"
+
 for m in (models.User, models.Business, models.Program, models.Task, models.Reward,
           models.CustomerProfile, models.PurchaseEntry, models.RewardGrant, models.AuditLog,
           models.CoinProgram, models.CoinReward, models.CoinAccount, models.CoinRedemption,

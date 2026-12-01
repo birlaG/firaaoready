@@ -1,5 +1,7 @@
-import segno
 from pathlib import Path
+
+import segno
+
 from django.conf import settings
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
@@ -68,6 +70,27 @@ def shell(request, code=None):
                     f'<meta property="og:description" content="{desc}"><meta name="description" content="{desc}">'
                     f'<meta name="theme-color" content="{escape(b.brand_color or OFFLET_BRAND)}">')
     return HttpResponse(html.replace("<!--META-->", meta), content_type="text/html")
+
+
+def _domain_qr_svg():
+    svg = segno.make("https://offlet.in/", error="h").svg_inline(
+        scale=10, border=4, dark="#000", light="#fff")
+    svg = svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" role="img" '
+                      'aria-labelledby="qr-title" ', 1)
+    root_end = svg.index(">") + 1
+    title = '<title id="qr-title">QR code for https://offlet.in/</title>'
+    return svg[:root_end] + title + svg[root_end:]
+
+
+def domain_qr_page(request):
+    return render(request, "domain_qr.html", {"qr_svg": mark_safe(_domain_qr_svg())})
+
+
+def domain_qr_download(request):
+    response = HttpResponse(_domain_qr_svg(), content_type="image/svg+xml")
+    response["Content-Disposition"] = 'attachment; filename="offlet-qr.svg"'
+    response["Cache-Control"] = "public, max-age=86400"
+    return response
 
 
 def classic(request):

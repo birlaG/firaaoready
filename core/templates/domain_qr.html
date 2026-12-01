@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Clean, print-ready QR code for https://offlet.in/.">
+  <meta name="theme-color" content="#fff">
+  <title>OFFLet QR Code</title>
+  <style>
+    *{box-sizing:border-box}
+    body{min-height:100vh;display:grid;place-items:center;margin:0;padding:24px;background:#fff;color:#161616;font:15px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+    main{display:grid;justify-items:center;gap:18px}
+    .qr{display:block;width:min(78vw,440px);height:auto}
+    .controls{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}
+    a,button{min-height:44px;padding:10px 16px;border:1px solid #222;border-radius:6px;background:#fff;color:#111;font:600 14px system-ui,-apple-system,"Segoe UI",sans-serif;text-decoration:none;cursor:pointer}
+    .destination{width:100%;margin:0;color:#555;text-align:center;font-size:13px}
+    @media print{
+      @page{size:A4;margin:16mm}
+      body{min-height:0;padding:0}
+      .qr{width:165mm}
+      .controls{display:none}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="qr">{{ qr_svg }}</div>
+    <div class="controls">
+      <a href="/qr/offlet.svg" download="offlet-qr.svg">Download clean QR (SVG)</a>
+      <button type="button" onclick="window.print()">Print QR</button>
+    </div>
+    <p class="destination">Opens https://offlet.in/</p>
+  </main>
+</body>
+</html>

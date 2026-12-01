@@ -2,6 +2,7 @@ from datetime import timedelta
 from io import BytesIO
 import os
 import tempfile
+import xml.etree.ElementTree as ET
 from unittest.mock import patch
 from django.core import mail
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -63,6 +64,40 @@ class FlowTest(APITestCase):
         self.assertEqual(changed.status_code, 200, changed.data)
         user.refresh_from_db()
         self.assertTrue(user.check_password("fresh-pass"))
+
+
+class DomainQrTest(APITestCase):
+    def test_domain_qr_page_offers_print_and_download(self):
+        response = self.client.get("/qr/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "https://offlet.in/")
+        self.assertContains(response, "/qr/offlet.svg")
+
+    def test_download_is_a_clean_qr_svg_for_the_domain(self):
+        response = self.client.get("/qr/offlet.svg")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "image/svg+xml")
+        self.assertIn("attachment;", response["Content-Disposition"])
+        root = ET.fromstring(response.content)
+        self.assertEqual(root.tag, "{http://www.w3.org/2000/svg}svg")
+        self.assertIsNone(root.find("{http://www.w3.org/2000/svg}svg"))
+        self.assertIsNotNone(root.find(".//{http://www.w3.org/2000/svg}path"))
+        for label in ("REWARDS", "COINS", "OFFERS", "REFER", "wheel"):
+            self.assertNotIn(label, response.content.decode())
+
+    def test_staff_admin_home_has_download_link_for_domain_qr(self):
+        admin_user = User.objects.create_user(
+            username="qr-admin", password="secret1", is_staff=True, is_superuser=True
+        )
+        self.client.force_login(admin_user)
+
+        response = self.client.get("/admin/")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Download clean QR code")
+        self.assertContains(response, 'href="/qr/offlet.svg"')
 
 
 class CustomerProfilePhotoTest(APITestCase):

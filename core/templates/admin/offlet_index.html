@@ -1,0 +1,20 @@
+{% extends "admin/index.html" %}
+{% load i18n %}
+
+{% block content %}
+<div class="module">
+  <h2>{% translate "OFFLet website QR" %}</h2>
+  <div style="display:flex;align-items:center;gap:20px;padding:14px;flex-wrap:wrap">
+    <img src="/qr/offlet.svg" alt="{% translate 'QR code linking to https://offlet.in/' %}"
+         width="150" height="150" style="max-width:100%;height:auto">
+    <div>
+      <p>{% translate "Scan to visit https://offlet.in/." %}</p>
+      <p><a href="/qr/offlet.svg" download="offlet-qr.svg">
+        {% translate "Download clean QR code (SVG)" %}
+      </a></p>
+      <p><a href="/qr/">{% translate "Preview and print" %}</a></p>
+    </div>
+  </div>
+</div>
+{{ block.super }}
+{% endblock %}
