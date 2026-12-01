@@ -12,14 +12,20 @@
 <link rel="manifest" href="/manifest.json?design={{DESIGN}}">
 <link rel="icon" href="/icon.svg?design={{DESIGN}}">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="/static/app/app.css?v={{V}}">
 </head>
 <body>
 <a class="skip-link" href="#root">Skip to main content</a>
-<div id="root"><div class="spin" role="status" aria-label="Loading"></div></div>
+<div id="root"></div>
+<div class="startup-splash" style="--splash-brand:{{BRAND}}" role="status" aria-label="Opening OFFLet">
+  <div class="startup-content">
+    <img class="startup-icon" src="/static/app/offlet-gift-box.svg?v={{V}}" alt="" aria-hidden="true">
+    <strong class="startup-title" aria-label="OFFLet"><span class="startup-off" aria-hidden="true">OFF</span><span class="startup-let" aria-hidden="true">Let</span></strong>
+  </div>
+</div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
-<noscript><p style="padding:24px">OFFLet needs JavaScript. Please enable it and reload.</p></noscript>
+<noscript><style>.startup-splash{display:none!important}</style><p style="padding:24px">OFFLet needs JavaScript. Please enable it and reload.</p></noscript>
 <footer class="legal small muted center" style="padding:18px 14px 90px">
   <a href="/about/">About</a> &nbsp; <a href="/pricing/">Pricing</a> &nbsp; <a href="/terms/">Terms</a> &nbsp;
   <a href="/privacy/">Privacy</a> &nbsp; <a href="/refund/">Refunds</a> &nbsp; <a href="/shipping-delivery/">Delivery</a> &nbsp;
@@ -39,6 +45,17 @@
 <script defer src="/static/app/partner.js?v={{V}}"></script>
 <script defer src="/static/app/landing.js?v={{V}}"></script>
 <script defer src="/static/app/install.js?v={{V}}"></script>
-<script>document.addEventListener('DOMContentLoaded',function(){if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});FX.start();});</script>
+<script>
+document.addEventListener('DOMContentLoaded',function(){
+  if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});
+  var splash=document.querySelector('.startup-splash');
+  var splashMinimum=new Promise(function(resolve){setTimeout(resolve,1300);});
+  var appReady=FX.start();
+  Promise.all([splashMinimum,appReady]).then(function(){
+    splash.classList.add('startup-splash--leaving');
+    setTimeout(function(){splash.remove();},280);
+  }).catch(function(error){console.error('OFFLet startup failed',error);});
+});
+</script>
 </body>
 </html>

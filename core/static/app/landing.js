@@ -7,23 +7,24 @@
   const HOW = [['Print the QR', 'Choose your business type. Get a ready-made rewards program and QR code.'],
     ['Customers scan and collect', 'Customers join with a mobile number and collect after each purchase.'],
     ['They come back for more', 'Approve visits and send offers that bring customers back.']];
+  const ICONS = '/static/app/';
   const FEATURES = {
-    shops: [['⚡', 'One-tap setup', 'Ready-made rewards for cafes, salons, grocery shops and more.'],
+    shops: [[ICONS + 'offlet-gift-box.svg', 'One-tap setup', 'Ready-made rewards for cafes, salons, grocery shops and more.'],
       ['✅', 'Approve with undo', 'Review visits. Counter codes approve instantly.'],
-      ['👥', 'Know your customers', 'Find regulars and customers who may need a reminder.'],
-      ['📣', 'Win-back offers', 'Message customers who opted in.'],
-      ['⚡', 'Double-stamp boosts', 'Reward visits during quiet hours. Undo changes safely.'],
+      [ICONS + 'offlet-refer-friends.svg', 'Know your customers', 'Find regulars and customers who may need a reminder.'],
+      [ICONS + 'offlet-discount-tag.svg', 'Win-back offers', 'Message customers who opted in.'],
+      [ICONS + 'offlet-rewards-card.svg', 'Double-stamp boosts', 'Reward visits during quiet hours. Undo changes safely.'],
       ['📅', 'Bookings', 'Take appointment requests and credit completed visits.'],
       ['📊', 'Honest insights', 'See return visits, busy hours, redemptions and ratings.'],
       ['🖨️', 'Print kit', 'Print branded counter cards and posters.'],
       ['🔒', 'Private by design', 'Each shop sees only its own customers.']],
-    customers: [['🎟️', 'Digital stamp cards', 'Track rewards at every shop in one place.'],
+    customers: [[ICONS + 'offlet-rewards-card.svg', 'Digital stamp cards', 'Track rewards at every shop in one place.'],
       ['👆', 'One-tap check-in', 'Check in after a purchase; the shop confirms your visit.'],
-      ['🎁', 'Reward pass with QR', 'Show a code staff can scan.'],
+      [ICONS + 'offlet-gift-box.svg', 'Reward pass with QR', 'Show a code staff can scan.'],
       ['🔥', 'Streaks and tiers', 'Build a weekly streak and unlock tier perks.'],
-      ['👫', 'Invite friends', 'Invite a friend; both earn after their first purchase.'],
+      [ICONS + 'offlet-refer-friends.svg', 'Invite friends', 'Invite a friend; both earn after their first purchase.'],
       ['🇮🇳', 'हिन्दी and English', 'Switch language any time. No download needed.']],
-    partners: [['💸', 'Earn on subscriptions', 'Earn commission on shop subscriptions.'],
+    partners: [[ICONS + 'offlet-rupee-coin.svg', 'Earn on subscriptions', 'Earn commission on shop subscriptions.'],
       ['🏅', 'Partner tiers', 'Refer more shops to unlock higher commission rates.'],
       ['📄', 'Ready marketing kit', 'Get a printable QR flyer and WhatsApp messages.'],
       ['🧾', 'Clear statements', 'View payouts, tax deductions and yearly statements.']]
@@ -47,7 +48,10 @@
     let who = 'shops';
     const draw = () => {
       seg.replaceChildren(...[['shops', 'For shops'], ['customers', 'For customers'], ['partners', 'For partners']].map(([k, l]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(k === who), onclick: () => { who = k; draw(); } }, t(l))));
-      grid.replaceChildren(...FEATURES[who].map(([em, title, text]) => h('div', h('span.em', em), h('b', t(title)), h('p.muted.small', t(text)))));
+      grid.replaceChildren(...FEATURES[who].map(([em, title, text]) => {
+        const icon = em.endsWith('.svg') ? h('img', { src: em, alt: '', loading: 'lazy' }) : em;
+        return h('div', h('span.em', icon), h('b', t(title)), h('p.muted.small', t(text)));
+      }));
     };
     draw();
     const price = plans && plans.plans ? h('section.alt#pricing', h('div.wrapw', h('h2.sec', t('Simple pricing')), h('p.sec', t('Start free for {d} days. No card needed.', { d: plans.trial_days })),

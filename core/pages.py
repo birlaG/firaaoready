@@ -45,7 +45,7 @@ DESIGN_BRANDING = {
     "organic": {"brand": "#47785b", "background": "#f5f7ef", "icon_start": "#79a985",
                 "icon_end": "#345a43", "icon_accent": "#d8a84e"},
 }
-ASSET_VERSION = "2.6.23"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.29"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 
 
 def _active_design():
@@ -130,10 +130,16 @@ def manifest(request):
     design = requested_design if requested_design in DESIGN_BRANDING else _active_design()
     palette = DESIGN_BRANDING[design]
     response = JsonResponse({"name": "OFFLet", "short_name": "OFFLet", "start_url": "/app/", "scope": "/",
-        "display": "standalone", "background_color": palette["background"], "theme_color": palette["brand"],
+        "display": "standalone", "background_color": "#ffffff", "theme_color": palette["brand"],
         "description": "Rewards, bookings and repeat customers for local businesses.",
         "icons": [{"src": f"/icon.svg?design={design}", "sizes": "any", "type": "image/svg+xml",
-                   "purpose": "any"}],
+                   "purpose": "any"},
+                  {"src": "/static/app/offlet-icon-192.png", "sizes": "192x192", "type": "image/png",
+                   "purpose": "any"},
+                  {"src": "/static/app/offlet-icon-512.png", "sizes": "512x512", "type": "image/png",
+                   "purpose": "any"},
+                  {"src": "/static/app/offlet-icon-maskable-512.png", "sizes": "512x512", "type": "image/png",
+                   "purpose": "maskable"}],
         "shortcuts": [{"name": "My rewards", "url": "/app/"}]})
     response["Cache-Control"] = "no-cache"
     return response

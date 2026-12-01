@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <title>Refer Friends</title>
+  <circle cx="22" cy="24" r="8" fill="#5546b8"/>
+  <path d="M7 54c0-12 6-18 15-18s15 6 15 18z" fill="#5546b8"/>
+  <circle cx="44" cy="28" r="7" fill="#bf4d78"/>
+  <path d="M31 55c0-10 5-15 13-15s13 5 13 15z" fill="#bf4d78"/>
+  <circle cx="50" cy="12" r="10" fill="#ffb020"/>
+  <path d="M50 7v10M45 12h10" stroke="#1a1433" stroke-width="3" stroke-linecap="round"/>
+</svg>

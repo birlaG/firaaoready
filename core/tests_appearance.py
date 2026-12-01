@@ -33,8 +33,27 @@ class AppAppearanceTests(APITestCase):
                 self.assertContains(shell, f'<meta name="theme-color" content="{brand}">')
                 self.assertContains(shell, f'/icon.svg?design={design}')
                 self.assertContains(shell, "<title>OFFLet: rewards and repeat customers for local shops</title>")
-                self.assertEqual(self.client.get("/manifest.json").json()["theme_color"], brand)
+                manifest = self.client.get("/manifest.json").json()
+                self.assertEqual(manifest["theme_color"], brand)
+                self.assertEqual(manifest["background_color"], "#ffffff")
+                self.assertIn({"src": "/static/app/offlet-icon-192.png", "sizes": "192x192",
+                               "type": "image/png", "purpose": "any"}, manifest["icons"])
+                self.assertIn({"src": "/static/app/offlet-icon-maskable-512.png", "sizes": "512x512",
+                               "type": "image/png", "purpose": "maskable"}, manifest["icons"])
+                self.assertContains(shell, f'<div class="startup-splash" style="--splash-brand:{brand}"')
                 self.assertContains(self.client.get(f"/icon.svg?design={design}"), f'stop-color="{icon_start}"')
+
+    def test_startup_splash_shows_brand_name_and_rewards_icon(self):
+        shell = self.client.get("/app/")
+
+        self.assertContains(shell, '<strong class="startup-title" aria-label="OFFLet">')
+        self.assertContains(shell, '<span class="startup-off" aria-hidden="true">OFF</span>')
+        self.assertContains(shell, '<span class="startup-let" aria-hidden="true">Let</span>')
+        self.assertContains(shell, 'src="/static/app/offlet-gift-box.svg?v=2.6.29"')
+        self.assertContains(shell, '<div id="root"></div>')
+        self.assertContains(shell, "Promise.all([splashMinimum,appReady])")
+        for element in ("startup-mark", "startup-feature", "startup-tagline", "startup-loader"):
+            self.assertNotContains(shell, element)
 
     def test_only_superusers_can_publish_a_global_design(self):
         self.client.force_authenticate(self.owner)

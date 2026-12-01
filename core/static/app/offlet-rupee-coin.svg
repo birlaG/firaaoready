@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 64 64">
+  <title>Rupee Coin</title>
+  <circle cx="32" cy="32" r="25" fill="#ffb020" stroke="#d9962a" stroke-width="4"/>
+  <circle cx="32" cy="32" r="17" fill="none" stroke="#fff3c9" stroke-width="2.5"/>
+  <path d="M38.35 27.39H35.81C35.7 26.67 35.49 26.02 35.14 25.46L37.68 25.45L38.37 22.81H26.44L25.66 26.27H28.94C30.2 26.27 30.97 26.69 31.36 27.39H26.32L25.66 29.98H31.49C31.13 30.89 30.3 31.55 28.94 31.55H26L25.99 33.98L31.93 41H36.5V40.83L31.25 34.38L31.42 34.31C34 33.53 35.36 32.19 35.77 29.98H37.68Z" fill="#8a5a00"/>
+</svg>
