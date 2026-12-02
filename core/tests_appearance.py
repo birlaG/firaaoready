@@ -1,4 +1,5 @@
 from rest_framework.test import APITestCase
+from django.test import override_settings
 
 from .models import AppAppearance, User
 
@@ -78,3 +79,22 @@ class AppAppearanceTests(APITestCase):
         response = self.client.patch("/api/app/appearance/", {"design": "unknown"}, format="json")
         self.assertEqual(response.status_code, 400)
         self.assertFalse(AppAppearance.objects.filter(pk=1).exists())
+
+    def test_android_assetlinks_requires_and_returns_signing_fingerprint(self):
+        response = self.client.get("/.well-known/assetlinks.json")
+        self.assertEqual(response.status_code, 404)
+
+        fingerprint = "AA:" * 31 + "AA"
+        with override_settings(ANDROID_TWA_PACKAGE_ID="in.offlet.app",
+                               ANDROID_TWA_SHA256_CERT_FINGERPRINTS=(fingerprint,)):
+            response = self.client.get("/.well-known/assetlinks.json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), [{
+            "relation": ["delegate_permission/common.handle_all_urls"],
+            "target": {
+                "namespace": "android_app",
+                "package_name": "in.offlet.app",
+                "sha256_cert_fingerprints": [fingerprint],
+            },
+        }])

@@ -1,11 +1,13 @@
 import json
+import re
 from pathlib import Path
 from xml.sax.saxutils import escape as xml_escape
 
 import segno
 
 from django.conf import settings
-from django.http import HttpResponse, JsonResponse
+from django.core.exceptions import ImproperlyConfigured
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
@@ -234,6 +236,26 @@ def manifest(request):
                   {"src": "/static/app/offlet-icon-maskable-512.png", "sizes": "512x512", "type": "image/png",
                    "purpose": "maskable"}],
         "shortcuts": [{"name": "My rewards", "url": "/app/"}]})
+    response["Cache-Control"] = "no-cache"
+    return response
+
+
+def assetlinks(request):
+    package_id = settings.ANDROID_TWA_PACKAGE_ID
+    fingerprints = settings.ANDROID_TWA_SHA256_CERT_FINGERPRINTS
+    if not fingerprints:
+        raise Http404
+    if (not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)+", package_id)
+            or any(not re.fullmatch(r"(?:[0-9A-F]{2}:){31}[0-9A-F]{2}", value) for value in fingerprints)):
+        raise ImproperlyConfigured("Invalid Android TWA package ID or SHA-256 certificate fingerprint.")
+    response = JsonResponse([{
+        "relation": ["delegate_permission/common.handle_all_urls"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": package_id,
+            "sha256_cert_fingerprints": list(fingerprints),
+        },
+    }], safe=False)
     response["Cache-Control"] = "no-cache"
     return response
 

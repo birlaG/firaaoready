@@ -12,6 +12,7 @@ urlpatterns = [
     path("b/<str:code>/", pages.shell), path("app/classic/", pages.classic), path("app/", pages.shell), path("", pages.shell),
     *[path(f"{p}/", legal.page, {"page": p}) for p in sorted(legal.PAGES)],
     path("healthz", pages.healthz), path("manifest.json", pages.manifest), path("sw.js", pages.sw), path("icon.svg", pages.icon),
+    path(".well-known/assetlinks.json", pages.assetlinks),
     path("robots.txt", pages.robots_txt), path("sitemap.xml", pages.sitemap_xml),
 ]
 if settings.DEBUG:
