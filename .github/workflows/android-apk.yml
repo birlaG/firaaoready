@@ -30,6 +30,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.11.1"
+      - name: Validate TWA website association
+        run: |
+          python3 - <<'PY'
+          import json
+          import xml.etree.ElementTree as ET
+          root = ET.parse("android/app/src/main/res/values/strings.xml").getroot()
+          value = root.find("./string[@name='asset_statements']").text
+          statement = json.loads(value)
+          assert statement[0]["target"]["site"] == "https://offlet.in/"
+          PY
       - name: Build APK
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
