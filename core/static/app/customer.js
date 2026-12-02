@@ -119,7 +119,7 @@
   /* ---------- home: one punch card per shop ---------- */
   function shopCard(s) {
     const b = s.best, tier = s.tier;
-    return h('a.shopcard' + (s.active_rewards ? '.ready' : ''), { href: '#/shop/' + s.shop_code, style: FX.shopVars(s.brand_color), 'aria-label': s.shop },
+    return h('a.shopcard' + (s.active_rewards ? '.ready' : ''), { href: '#/shop/' + s.shop_code, 'aria-label': s.shop },
       h('div.row', h('div.logo-s', s.logo_url ? h('img', { src: s.logo_url, alt: '' }) : FX.initial(s.shop)), h('div.grow', h('h3', s.shop), ratingSummary(s), h('small.shop-category', FX.lang === 'hi' ? s.category_label_hi : s.category_label)),
         tierPill(tier.tier)),
       b ? h('div.stack.s', h('div.row.between', h('small', b.title), h('small.num', FX.fmtVal(b.type, b.current) + ' / ' + FX.fmtVal(b.type, b.target))),
@@ -161,7 +161,7 @@
           categoriesLoaded = true;
         }
         discoverBox.replaceChildren(...(r.shops.length ? r.shops.map(s => h('a.shopcard', {
-          href: '#/shop/' + s.shop_code, style: FX.shopVars(s.brand_color)
+          href: '#/shop/' + s.shop_code
         }, h('div.row', h('div.logo-s', s.logo_url ? h('img', { src: s.logo_url, alt: '' }) : h('span.category-emoji', s.category_emoji || '🏪')),
           h('div.grow', h('h3', s.name), ratingSummary(s), h('small.shop-category', FX.lang === 'hi' ? s.category_label_hi : s.category_label)),
           s.distance_km != null ? h('small.pill', s.distance_km < 1 ? '< 1 km' : s.distance_km + ' km') : null),

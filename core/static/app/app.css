@@ -1487,3 +1487,29 @@ input,select,textarea{max-width:100%}
 .startup-error h1{margin-bottom:8px}
 .startup-error p{margin-bottom:18px;color:var(--mute)}
 .startup-error .btn{min-width:140px}
+
+/* Keep the customer home calm; shop branding stays on each shop's own page. */
+.customer-home .hero-me{
+  background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none
+}
+.customer-home .hero-me::before,.customer-home .hero-me::after{display:none}
+.customer-home .hero-me h1{color:var(--ink)}
+.customer-home .hero-me p{color:var(--mute)}
+.customer-home .hero-stat{background:var(--bg);border:1px solid var(--line);backdrop-filter:none}
+.customer-home .hero-stat span{color:var(--mute)}
+.customer-home .hero-me .tile{
+  background:var(--card);border:1px solid var(--line);color:var(--ink)
+}
+.customer-home .hero-me .tile .ti{background:var(--bg);color:var(--brand-d)}
+.customer-home .shopcard{
+  --shop:var(--brand);--shop-ink:var(--ink);
+  background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:none
+}
+.customer-home .shopcard::after{display:none}
+.customer-home .shopcard .stamps{color:var(--brand);--stamp-ink:#fff}
+.customer-home .shopcard .logo-s{background:var(--bg);color:var(--brand-d)}
+.customer-home .shopcard .pill{background:var(--bg);color:var(--ink2)}
+.customer-home .shopcard .pill.glow{background:var(--gold-s);color:var(--gold-d);animation:none}
+.customer-home .shopcard .meter{background:var(--line)}
+.customer-home .shopcard .meter i{background:var(--brand)}
+.customer-home .shopcard.ready{outline:2px solid color-mix(in srgb,var(--gold) 45%,var(--line))}
