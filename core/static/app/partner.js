@@ -70,6 +70,7 @@
   R[''] = async function () {
     const d = await api('vendor/dashboard/');
     if (d.status === 'not_applied') return applyForm(d);
+    if (d.status === 'suspended') return h('div.stack.l', h('h1', t('Partner account paused')), h('div.banner.red', t('Your partner account is suspended. Contact support if you believe this is a mistake.')));
     if (d.status !== 'approved') return h('div.stack.l', h('h1', t('Application received')), h('div.banner.blue', t('We are reviewing your application. You will be notified once it is approved.')));
     const c = d.commission_paise, url = d.referral_url;
     const text = t('Grow your shop with repeat customers using OFFLet. Join here:');
@@ -79,6 +80,9 @@
     return h('div.stack.l', h('div.hd', h('div', h('h1', t('Partner dashboard')), h('p.muted', t('Earn on every subscription payment from the shops you bring'))), h('button.btn', { onclick: () => assistModal(() => FX.render(true)) }, '+ ' + t('Onboard a shop'))),
       earning && !earning.enabled ? h('div.banner.blue', t(earning.program_enabled ? 'Your referral commissions are paused. Subscribe to an active yearly plan to earn from businesses you refer.' : 'Business referral commissions are currently disabled by the platform administrator.')) : null,
       tierCard(d),
+      h('div.card.stack', h('div.hd', h('div', h('h3', t('Payout details')), h('small.muted', t('Used for partner commission payouts'))),
+        h('button.btn.ghost.sm', { onclick: () => payoutModal(d) }, t('Edit'))),
+        h('div.g2', h('div', h('small.muted', t('PAN')), h('div', d.pan)), h('div', h('small.muted', t('UPI ID')), h('div', d.upi_id)))),
       h('div.card.stack', h('h3', t('Your referral link')), h('code', { style: 'word-break:break-all' }, url), h('div.row.wrap', h('button.btn', { onclick: () => FX.share(text, url) }, t('Share on WhatsApp')), h('button.btn.ghost', { onclick: () => FX.copy(url) }, t('Copy link')), h('a.btn.ghost', { href: '#/kit' }, t('Marketing kit')))),
       h('div.g4', kpi('Owners referred', d.referred_owner_count), kpi('Shops live', d.referred_shop_count), kpi('Ready to pay', paise(c.payable)), kpi('Paid so far', paise(c.paid), t('On hold: {a}', { a: paise(c.hold) }))),
       h('p.small.muted', t('Commissions are held for {n} days, then paid monthly once they reach {m}.', { n: d.commission_hold_days, m: paise(d.minimum_payout_paise) }) + ' ' + t('Details are in Earnings.')),
@@ -86,6 +90,29 @@
       d.recent_commissions.length ? h('div.card', h('h3', t('Recent commissions')), d.recent_commissions.map(x => h('div.li', h('div.grow', h('b', paise(x.amount)), h('div.small.muted', FX.fmtDate(x.date) + ' · ' + x.plan)), pill(t(x.status), x.status === 'paid' ? 'ok' : x.status === 'payable' ? 'info' : 'warn')))) : null,
       d.payouts.length ? h('div.card', h('h3', t('Payouts')), d.payouts.map(p => h('div.li', h('div.grow', h('b', paise(p.amount)), h('div.small.muted', FX.fmtDate(p.date) + (p.reference ? ' · ' + p.reference : ''))), pill(t(p.status), p.status === 'paid' ? 'ok' : 'warn')))) : null);
   };
+
+  function payoutModal(d) {
+    const pan = inp({ value: d.pan, maxlength: 10, autocapitalize: 'characters', ph: 'ABCDE1234F' });
+    const upi = inp({ value: d.upi_id, ph: 'yourname@upi' });
+    const error = h('div.err', { role: 'alert' });
+    const dialog = modal(t('Edit payout details'), h('div.stack',
+      field('PAN', pan, t('Needed for tax deduction and payouts.')),
+      field('UPI ID for payouts', upi),
+      error,
+      h('button.btn', { onclick: e => busy(e.target, async () => {
+        error.textContent = '';
+        try {
+          const updated = await api('vendor/profile/', 'PATCH', { pan: pan.value.trim(), upi_id: upi.value.trim() });
+          d.pan = updated.pan;
+          d.upi_id = updated.upi_id;
+          dialog.close();
+          await FX.render(true);
+          toast(t('Payout details updated.'));
+        } catch (e) {
+          error.textContent = e.message;
+        }
+      }) }, t('Save payout details'))));
+  }
 
   /* ---------- marketing kit ---------- */
   R.kit = async function () {
@@ -112,8 +139,10 @@
   async function downloadCsv(fy) {
     const r = await fetch('/api/vendor/statement/?fy=' + fy + '&download=csv', { headers: { Authorization: 'Token ' + FX.S.token } });
     if (!r.ok) throw new Error(t('Something went wrong. Please try again.'));
-    const a = h('a', { href: URL.createObjectURL(await r.blob()), download: 'partner-statement-FY' + fy + '.csv' });
+    const url = URL.createObjectURL(await r.blob());
+    const a = h('a', { href: url, download: 'partner-statement-FY' + fy + '.csv' });
     document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   R.statements = async function (args) {
     const q = args[0] ? '?fy=' + encodeURIComponent(args[0]) : '';

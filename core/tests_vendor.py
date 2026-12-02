@@ -38,6 +38,27 @@ class VendorBase(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=self.tok)
 
 
+class VendorProfileTests(VendorBase):
+    def test_partner_can_update_payout_details(self):
+        self.make_vendor()
+        response = self.client.patch("/api/vendor/profile/", {"pan": "ABCDE1234G", "upi_id": "updated@upi"},
+                                    format="json")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.data["pan"], response.data["upi_id"]), ("ABCDE1234G", "updated@upi"))
+        self.vendor.refresh_from_db()
+        self.assertEqual((self.vendor.pan, self.vendor.upi_id), ("ABCDE1234G", "updated@upi"))
+
+    def test_partner_cannot_save_invalid_payout_details(self):
+        self.make_vendor()
+        response = self.client.patch("/api/vendor/profile/", {"pan": "invalid", "upi_id": "not-an-upi"},
+                                    format="json")
+
+        self.assertEqual(response.status_code, 400)
+        self.vendor.refresh_from_db()
+        self.assertEqual((self.vendor.pan, self.vendor.upi_id), ("ABCDE1234F", "vik@upi"))
+
+
 class TierTests(VendorBase):
     def test_starter_rate_is_the_base_rate_and_commission_amount_is_exact(self):
         v = self.make_vendor()

@@ -49,10 +49,16 @@ class AppAppearanceTests(APITestCase):
         self.assertContains(shell, '<strong class="startup-title" aria-label="OFFLet">')
         self.assertContains(shell, '<span class="startup-off" aria-hidden="true">OFF</span>')
         self.assertContains(shell, '<span class="startup-let" aria-hidden="true">Let</span>')
-        self.assertContains(shell, 'src="/static/app/offlet-gift-box.svg?v=2.6.30"')
+        self.assertContains(shell, 'src="/static/app/offlet-gift-box.svg?v=2.6.40"')
+        self.assertEqual(shell.content.decode().count('class="startup-splash"'), 1)
+        self.assertContains(shell, 'class="startup-badge startup-badge--coin"')
+        self.assertContains(shell, 'class="startup-badge startup-badge--offer"')
+        self.assertContains(shell, 'class="startup-tagline">Rewards, coins &amp; offers')
         self.assertContains(shell, '<div id="root"></div>')
         self.assertContains(shell, "Promise.all([splashMinimum,appReady])")
-        for element in ("startup-mark", "startup-feature", "startup-tagline", "startup-loader"):
+        self.assertContains(shell, "OFFLet could not load")
+        self.assertContains(shell, "location.reload()")
+        for element in ("startup-mark", "startup-feature", "startup-loader"):
             self.assertNotContains(shell, element)
 
     def test_only_superusers_can_publish_a_global_design(self):

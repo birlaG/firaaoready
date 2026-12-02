@@ -20,8 +20,19 @@
 <div id="root"></div>
 <div class="startup-splash" style="--splash-brand:{{BRAND}}" role="status" aria-label="Opening OFFLet">
   <div class="startup-content">
-    <img class="startup-icon" src="/static/app/offlet-gift-box.svg?v={{V}}" alt="" aria-hidden="true">
+    <div class="startup-art" aria-hidden="true">
+      <span class="startup-orbit"></span>
+      <span class="startup-badge startup-badge--coin">
+        <svg viewBox="0 0 32 32" focusable="false"><circle cx="16" cy="16" r="12"/><path d="M19.5 11.5c-.8-.8-1.9-1.2-3.5-1.2-2 0-3.4 1-3.4 2.5 0 3.8 7.3 1.5 7.3 5.2 0 1.6-1.5 2.7-3.8 2.7-1.6 0-2.9-.5-3.9-1.5M16 8v16"/></svg>
+      </span>
+      <span class="startup-badge startup-badge--offer">
+        <svg viewBox="0 0 32 32" focusable="false"><path d="M4.5 16V8.5h8l15 7.5-15 7.5h-8z"/><circle cx="9.5" cy="12.5" r="1.2"/><path d="m15 19 5-6"/></svg>
+      </span>
+      <span class="startup-gift"><img class="startup-icon" src="/static/app/offlet-gift-box.svg?v={{V}}" alt=""></span>
+    </div>
     <strong class="startup-title" aria-label="OFFLet"><span class="startup-off" aria-hidden="true">OFF</span><span class="startup-let" aria-hidden="true">Let</span></strong>
+    <span class="startup-tagline">Rewards, coins &amp; offers — all in one place</span>
+    <span class="startup-progress" aria-hidden="true"><span></span></span>
   </div>
 </div>
 <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
@@ -50,11 +61,32 @@ document.addEventListener('DOMContentLoaded',function(){
   if('serviceWorker'in navigator)navigator.serviceWorker.register('/sw.js').catch(function(){});
   var splash=document.querySelector('.startup-splash');
   var splashMinimum=new Promise(function(resolve){setTimeout(resolve,1300);});
-  var appReady=FX.start();
+  var appReady=Promise.resolve().then(function(){return FX.start();});
   Promise.all([splashMinimum,appReady]).then(function(){
     splash.classList.add('startup-splash--leaving');
     setTimeout(function(){splash.remove();},280);
-  }).catch(function(error){console.error('OFFLet startup failed',error);});
+  }).catch(function(error){
+    console.error('OFFLet startup failed',error);
+    var root=document.getElementById('root');
+    var message=document.createElement('section');
+    message.className='startup-error';
+    message.setAttribute('role','alert');
+    var title=document.createElement('h1');
+    title.textContent='OFFLet could not load';
+    var detail=document.createElement('p');
+    detail.textContent='Check your connection, then try again.';
+    var retry=document.createElement('button');
+    retry.className='btn';
+    retry.type='button';
+    retry.textContent='Try again';
+    retry.addEventListener('click',function(){location.reload();});
+    message.appendChild(title);
+    message.appendChild(detail);
+    message.appendChild(retry);
+    root.replaceChildren(message);
+    splash.classList.add('startup-splash--leaving');
+    setTimeout(function(){splash.remove();},280);
+  });
 });
 </script>
 </body>

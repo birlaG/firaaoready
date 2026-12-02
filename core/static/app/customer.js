@@ -194,73 +194,21 @@
     discover();
     const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     const name = (S.user && S.user.name) || '';
+    const tiles = FX.tiles([['🏪', 'Add shop', () => { code.focus(); code.scrollIntoView({ behavior: 'smooth', block: 'center' }); }], ['🎁', 'My rewards', '#/rewards', w.total_rewards || null], ['🔔', 'Alerts', FX.inbox, S.unread || null], ['👤', 'Account', '#/account']]);
     const hero = h('div.hero-me', h('div', h('h1', t(hello) + (name ? ', ' + name : '')),
-      h('p', w.total_rewards ? t('{n} rewards ready to use', { n: w.total_rewards }) : w.shops.length ? t('Keep collecting. Your next reward is closer than you think.') : t('Scan a shop QR code to get your first stamp.'))),
-      w.shops.length ? h('div.hero-stats', h('div.hero-stat', h('b', w.total_rewards), h('span', t('Rewards ready'))), h('div.hero-stat', h('b', w.shops.length), h('span', t('Shops'))), h('div.hero-stat', h('b', w.total_visits), h('span', t('Visits')))) : null);
-    const supportOfflet = () => {
-      const amount = inp({ type: 'number', inputmode: 'decimal', min: '1', max: '100000', step: '0.01', required: true,
-        ph: 'Donation amount (₹)', 'aria-label': t('Donation amount in rupees') });
-      const error = h('p.err', { role: 'alert' });
-      let dialog;
-      const pay = h('button.btn.block', { type: 'button', onclick: e => busy(e.currentTarget, async () => {
-        const value = Number(amount.value);
-        if (!amount.value || !amount.checkValidity() || !Number.isFinite(value) || value < 1 || value > 100000) {
-          error.textContent = t('Enter an amount between ₹1 and ₹100,000, in whole paise.');
-          amount.focus();
-          return;
-        }
-        error.textContent = '';
-        const order = await api('billing/donation/order/', 'POST', { amount: amount.value });
-        if (order.method === 'upi') {
-          dialog.close();
-          toast(t('Opening your UPI app to pay OFFLet.'));
-          location.href = order.upi_link;
-          return;
-        }
-        try {
-          await FX.loadRazorpay();
-        } catch (failure) {
-          if (order.upi_link) {
-            dialog.close();
-            toast(t('Razorpay is unavailable. Opening your UPI app instead.'));
-            location.href = order.upi_link;
-            return;
-          }
-          throw failure;
-        }
-        const checkout = new window.Razorpay({
-          key: order.key, order_id: order.order_id, amount: order.amount, currency: order.currency,
-          name: 'OFFLet', description: t('Voluntary support for OFFLet'), image: FX.designIcon(),
-          theme: { color: FX.brandColor() },
-          handler: async response => {
-            try {
-              const result = await api('billing/donation/verify/', 'POST', response);
-              dialog.close();
-              toast(FX.tr(result.detail) || t('Thank you for supporting OFFLet.'));
-            } catch (failure) {
-              toast(failure.message, true);
-            }
-          }
-        });
-        checkout.on('payment.failed', response => toast(response.error?.description || t('Payment failed. Please try again.'), true));
-        dialog.close();
-        checkout.open();
-      }) }, t('Continue to payment'));
-      dialog = modal(t('Support OFFLet'), h('div.stack',
-        h('p.muted', t('OFFLet is free for customers. Your voluntary support helps keep it available.')),
-        field('Donation amount (₹)', amount), error, pay));
-    };
+      !w.shops.length ? h('p', t('Scan a shop QR code to get your first stamp.')) : null),
+      w.shops.length ? h('div.hero-stats', h('div.hero-stat', h('b', w.total_rewards), h('span', t('Rewards ready'))), h('div.hero-stat', h('b', w.shops.length), h('span', t('Shops'))), h('div.hero-stat', h('b', w.total_visits), h('span', t('Visits')))) : null,
+      tiles);
     const how = h('div.card.stack', h('h3', t('How it works')),
       [['📷', 'Scan the QR code at the counter'], ['✅', 'Tap once after you buy to collect a stamp'], ['🎁', 'Show your reward pass and enjoy']].map(([e, x]) => h('div.row', h('span', { style: 'font-size:calc(26px * var(--font-scale, .8))' }, e), h('span', t(x)))));
-    const tiles = FX.tiles([['🏪', 'Add shop', () => { code.focus(); code.scrollIntoView({ behavior: 'smooth', block: 'center' }); }], ['🎁', 'My rewards', '#/rewards', w.total_rewards || null], ['🔔', 'Alerts', FX.inbox, S.unread || null], ['👤', 'Account', '#/account']]);
-    return h('div.stack.l', hero, tiles,
+    return h('div.stack.l.customer-home', hero,
       w.shops.length ? h('div.section-t', t('My shops')) : null,
       w.shops.length ? h('div.g2', w.shops.map(shopCard)) : how,
       h('div.card.stack', h('div.row.between', h('h3', t('Discover shops')), nearbyBtn),
         h('div.g2', search, categoryFilter), discoverBox),
       h('div.card.stack', h('h3', t('Add a shop by code')), h('div.row', code, h('button.btn', { onclick: () => { const c = code.value.trim(); if (c) FX.go('shop/' + encodeURIComponent(c)); } }, t('Open')))),
       h('div.card.stack', h('div', h('h3', t('Support OFFLet')), h('p.muted.small', t('OFFLet is free for customers. Your voluntary support helps keep it available.'))),
-        h('button.btn.soft.block', { onclick: supportOfflet }, t('Donate to OFFLet'))));
+        FX.donationButton('OFFLet is free for customers. Your voluntary support helps keep it available.')));
   };
   R.shop = async function (args) {
     const [codeAndQuery = ''] = args;
@@ -490,7 +438,7 @@
   }
 
   function joinView(biz, referral) {
-    const consent = h('input', { type: 'checkbox', checked: true });
+    const consent = h('input', { type: 'checkbox' });
     const ref = referral || new URLSearchParams(location.search).get('ref') || '';
     const perk = biz.perks && biz.perks.welcome;
     const socialPerk = biz.perks && biz.perks.social && SOCIALS.some(([key]) => biz[key]);
@@ -513,7 +461,7 @@
     if (status === 'pending') message = t('Your request is pending. Show your followed profile to shop staff.');
     else if (status === 'approved') message = t('Staff approved your follow. Your reward is in the Rewards tab.');
     else if (status === 'rejected') message = t('Staff could not verify the follow. Follow a listed profile and request again.');
-    const canRequest = reward && status !== 'pending' && status !== 'approved';
+    const canRequest = reward && hasSocialProfiles && status !== 'pending' && status !== 'approved';
     return h('div.card.stack.social-follow-card',
       h('div.row', h('span.social-reward-icon', '🎁'), h('div.grow', h('b', t('Social follow reward')), h('div.small.muted', (claim && claim.reward_title) || (reward && reward.title) || ''))),
       h('p.small.muted', message),
@@ -637,38 +585,45 @@
   }
   const ticket = (g, shop, color, shopName) => {
     const requestStatus = g.redemption_request_status;
-    const requestButton = () => h('button.btn.sm', { onclick: e => busy(e.target, async () => {
+    const requestButton = () => h('button.btn.gold.sm', { onclick: e => busy(e.target, async () => {
       await api('rewards/' + g.id + '/request/', 'POST');
       toast(t('Redemption request sent. The shop will approve it.'));
       FX.render(true);
     }) }, t('Request redemption'));
     const requestActions = g.status === 'active' ? requestStatus === 'pending'
-      ? h('div.stack.s', h('span.pill.warn', t('Waiting for shop approval')),
+      ? h('div.ticket-actions', h('span.pill.warn', t('Waiting for shop approval')),
         h('button.btn.ghost.sm', { onclick: e => busy(e.target, async () => {
           await api('rewards/' + g.id + '/request/', 'DELETE');
           toast(t('Redemption request cancelled.'));
           FX.render(true);
         }) }, t('Cancel request')))
-      : h('div.stack.s',
+      : h('div.ticket-actions',
         requestStatus === 'declined' ? h('small.muted', t('The shop declined your last request. Your reward is still available.')) : null,
         requestButton()) : null;
-    const codePass = h('div.stack.s', h('small.muted', t('Show this code to staff if you cannot request approval in the app.')),
-      h('div.code', g.code),
-      h('div.row.wrap', h('button.btn.sm', { onclick: () => passModal(g, color, shopName || shop) }, t('Show at counter')),
-        h('button.btn.ghost.sm', { onclick: () => FX.copy(g.code) }, t('Copy'))));
-    return h('div.ticket.' + g.status, h('div.main',
-    g.image ? h('img.offer-thumb', { src: g.image, alt: g.item_name || g.title }) : null,
-    g.item_name ? h('b', g.item_name) : null, h('b', g.title),
-    g.type === 'percent_off' ? h('span.offer-badge', g.value + '% OFF') :
-      g.type === 'flat_off' ? h('span.offer-badge', FX.rupee(g.value) + ' OFF') : null,
-    g.offer_price && Number(g.offer_price) > 0 ? h('div.offer-price', h('b', FX.rupee(g.offer_price)),
-      g.original_price && Number(g.original_price) > 0 ? h('del', FX.rupee(g.original_price)) : null) : null,
-    shop ? h('small.muted', shop) : null,
-    g.terms ? h('small.muted', g.terms) : null, h('small', g.status === 'active' ? FX.until(g.expires_at) : t(g.status === 'used' ? 'Used' : g.status === 'expired' ? 'Expired' : 'Cancelled')),
-    g.trigger === 'welcome' ? pill(t('Welcome gift'), 'ok') : g.trigger === 'winback' ? pill(t('Welcome-back gift'), 'ok') : g.trigger === 'referral' ? pill(t('Referral reward'), 'info') : g.trigger === 'social' ? pill(t('Social follow reward'), 'info') : null),
-    requestActions,
-    g.status === 'active' ? h('details.code-fallback', h('summary.muted', t('Use code instead')), codePass) :
-      h('div.stub', h('small.muted', t('Reward code')), h('div.code', g.code)));
+    const content = [
+      g.image ? h('img.offer-thumb', { src: g.image, alt: g.item_name || g.title }) : null,
+      g.item_name ? h('b', g.item_name) : null,
+      h('b', g.title),
+      g.type === 'percent_off' ? h('span.offer-badge', g.value + '% OFF') :
+        g.type === 'flat_off' ? h('span.offer-badge', FX.rupee(g.value) + ' OFF') : null,
+      g.offer_price && Number(g.offer_price) > 0 ? h('div.offer-price', h('b', FX.rupee(g.offer_price)),
+        g.original_price && Number(g.original_price) > 0 ? h('del', FX.rupee(g.original_price)) : null) : null,
+      shop ? h('small.muted', shop) : null,
+      g.terms ? h('small.muted', g.terms) : null,
+      h('small', g.status === 'active' ? FX.until(g.expires_at) :
+        t(g.status === 'used' ? 'Used' : g.status === 'expired' ? 'Expired' : 'Cancelled')),
+      g.trigger === 'welcome' ? pill(t('Welcome gift'), 'ok') :
+        g.trigger === 'winback' ? pill(t('Welcome-back gift'), 'ok') :
+          g.trigger === 'referral' ? pill(t('Referral reward'), 'info') :
+            g.trigger === 'social' ? pill(t('Social follow reward'), 'info') : null
+    ];
+    if (g.status === 'active') {
+      content.push(h('div.ticket-controls', requestActions,
+        h('button.btn.ghost.sm', { onclick: () => passModal(g, color, shopName || shop) }, t('Show at counter'))));
+    } else {
+      content.push(h('div.stub', h('small.muted', t('Reward code')), h('div.code', g.code)));
+    }
+    return h('div.ticket.' + g.status, h('div.main', content));
   };
   const coinWhy = (it) => it.kind === 'bonus' ? t(it.reason === 'welcome' ? 'Welcome bonus' : it.reason === 'referrer' ? 'A friend joined: referral bonus' : 'Joining bonus (invited by a friend)') :
     it.kind === 'purchase' ? t('Earned from your visit') : it.kind === 'redemption' ? t('Spent on {item}', { item: it.title }) :
@@ -717,13 +672,14 @@
     if (!coins || !coins.enabled || !biz) return null;
     const pending = coins.pending_purchases || [];
     return h('div.coin-collect',
-      h('div.stack.s', h('b', t('Collect coins on every purchase')),
-        h('small.muted', t('Add your bill for any purchase; the shop checks it before crediting coins.')),
-        h('small.muted', t('If you already submit this bill for a shop reward, it will earn coins automatically. Submit each bill only once.'))),
+      h('b', t('Collect coins on every purchase')),
       pending.length ? h('div.coin-purchase-pending', pending.map(p =>
         h('div.row.between', h('b', t('Bill awaiting shop approval')), h('span.num', FX.rupee(p.amount))))) : null,
-      h('button.btn.gold.block', { type: 'button', onclick: () => coinPurchaseSheet(biz, onChange) },
-        t('Add purchase bill')));
+      h('div.coin-actions',
+        h('button.btn.gold.sm', { type: 'button', onclick: () => coinPurchaseSheet(biz, onChange) }, t('Add bill')),
+        h('details.coin-help', h('summary', t('How it works')),
+          h('small.muted', t('Add your bill for any purchase; the shop checks it before crediting coins.')),
+          h('small.muted', t('If you already submit this bill for a shop reward, it will earn coins automatically. Submit each bill only once.')))));
   }
   function coinRewardsCard(coins, onChange, biz) {
     coins = coins || { enabled: false, balance: 0, rewards: [], redemptions: [], history: [] };
@@ -731,7 +687,7 @@
     const next = coins.next_reward, rules = coinRules(coins), history = coins.history || [];
     const pending = coins.redemptions.filter(r => r.status === 'pending');
     return h('div.card.stack.coin-card',
-      h('div.coin-hero', h('div', h('small', t('Your coins')), h('div.coin-big', '🪙 ', h('span.num', String(coins.balance)))),
+      h('div.coin-hero', h('div.coin-balance', h('small', t('Your coins')), h('div.coin-big', '🪙 ', h('span.num', String(coins.balance)))),
         next ? h('div.coin-next',
           h('div.bar', {
             role: 'progressbar',
@@ -743,7 +699,8 @@
           h('small', t('{n} more coins to unlock {item}', { n: next.needed, item: next.title }))) :
           coins.rewards.length ? h('small', '🎉 ' + t('You can afford every reward below')) : null),
       coinPurchaseCard(coins, biz, onChange),
-      rules.length ? h('div.coin-rules', rules.map(r => h('span.chip', r))) : null,
+      rules.length ? h('details.coin-rules-more', h('summary', t('Coin earning rules')),
+        h('div.coin-rules', rules.map(r => h('span.chip', r)))) : null,
       pending.map(r => h('div.coin-pass', h('div.stack.s', h('b', r.title), h('small.muted', t('Show this code to the shop') + ' · ' + t('{n} coins', { n: r.coins }))),
         h('div.row', h('span.coin-code', r.code), h('button.btn.ghost.sm', { onclick: async e => {
           if (!await FX.confirmBox(t('Cancel this request and get your {n} coins back?', { n: r.coins }), t('Cancel request'), true)) return;
@@ -874,9 +831,25 @@
     const d = new Date(Date.now() + 36e5); d.setMinutes(0, 0, 0);
     const iso = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
     const when = inp({ type: 'datetime-local', value: iso, min: iso }), note = inp({ maxlength: 200, ph: 'Note for the shop (optional)' });
+    const bookingError = h('div.err', { role: 'alert' });
+    when.addEventListener('input', () => { when.setCustomValidity(''); bookingError.textContent = ''; });
     const mine = me.bookings.filter(b => ['requested', 'confirmed'].includes(b.status));
     return h('div.stack', h('div.card.stack', h('h3', t('Book a service')), field('Service', svc), field('Date and time', when), field('Note', note),
-      h('button.btn.lg', { onclick: e => busy(e.target, async () => { await api('b/' + biz.shop_code + '/bookings/', 'POST', { service: svc.value, starts_at: new Date(when.value).toISOString(), note: note.value }); toast(t('Booking requested. The shop will confirm.')); FX.start(true); }) }, t('Request booking'))),
+      bookingError,
+      h('button.btn.lg', { onclick: e => busy(e.target, async () => {
+        const startsAt = new Date(when.value);
+        if (!when.value || !Number.isFinite(startsAt.getTime()) || startsAt <= new Date()) {
+          bookingError.textContent = t('Choose a valid future date and time.');
+          when.setCustomValidity(bookingError.textContent);
+          when.reportValidity();
+          return;
+        }
+        bookingError.textContent = '';
+        when.setCustomValidity('');
+        await api('b/' + biz.shop_code + '/bookings/', 'POST', { service: svc.value, starts_at: startsAt.toISOString(), note: note.value });
+        toast(t('Booking requested. The shop will confirm.'));
+        FX.start(true);
+      }) }, t('Request booking'))),
       mine.length ? h('div.card', h('h3', t('Upcoming')), mine.map(bookingRow)) : null);
   }
   const bookingRow = b => h('div.li', h('div.grow', h('b', b.service_name), h('div.small.muted', FX.fmtDT(b.starts_at) + (b.shop ? ' · ' + b.shop : ''))),

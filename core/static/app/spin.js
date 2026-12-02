@@ -52,12 +52,12 @@
         const minimum = inp({ type: 'number', min: 0, step: '0.01', value: segment.minimum_order || 0 });
         return h('div.card.stack.s',
           h('div.row.between', h('b', t('Reward {n} · {chance}% chance', { n: i + 1, chance: segment.probability })),
-            segments.length > 2 ? h('button.btn.ghost.sm', { type: 'button', onclick: () => {
+            segments.length > 2 ? FX.iconButton('trash', 'Remove', { onclick: () => {
               syncSegments();
               segments.splice(i, 1);
               rebalance();
               drawSegments();
-            } }, t('Remove')) : null),
+            } }) : null),
           field(percentOff ? 'Offer name' : 'Item name', label),
           discountField, field('Minimum purchase amount (optional)', minimum));
       });
@@ -98,7 +98,7 @@
         h('div.g4', kpi('Spins', stats.spins), kpi('Wins', stats.wins), kpi('Coupons redeemed', stats.redeemed), kpi('Coupons ready', stats.active_coupons)),
         h('div.row.wrap', h('button.btn', { onclick: () => wheelEditor(wheel) }, t('Edit')),
           h('button.btn.ghost', { onclick: async () => { await api('spin-wheels/' + wheel.id + '/', 'PATCH', { active: !wheel.active }); FX.render(true); } }, wheel.active ? t('Pause') : t('Activate')),
-          h('button.btn.danger', { onclick: async e => { if (await confirmBox(t('Delete this wheel permanently? Past spin records will be kept.'), t('Delete wheel'), true)) { await busy(e.target, async () => { await api('spin-wheels/' + wheel.id + '/', 'DELETE'); FX.render(true); }); } } }, t('Delete')),
+          FX.iconButton('trash', 'Delete wheel', { onclick: async e => { if (await confirmBox(t('Delete this wheel permanently? Past spin records will be kept.'), t('Delete wheel'), true)) { await busy(e.target, async () => { await api('spin-wheels/' + wheel.id + '/', 'DELETE'); FX.render(true); }); } } }),
           h('button.btn.ghost', { onclick: () => FX.share(t('Try your luck at {shop}', { shop: S.biz.name }), link) }, t('Share wheel')),
           h('button.btn.ghost', { onclick: () => FX.copy(link) }, t('Copy link'))),
         stats.recent.length ? h('details', h('summary', t('Recent spins')),

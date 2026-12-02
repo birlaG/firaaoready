@@ -103,17 +103,17 @@
       h('div.grow', h('b', task.title), h('div.small.muted', '🎁 ' + (task.rewards[0] ? task.rewards[0].title : t('No reward')))),
       h('div.row.wrap',
         h('button.btn.ghost.sm', { onclick: () => editTask(index) }, t('Edit')),
-        h('button.btn.danger.sm', { onclick: async () => {
+        FX.iconButton('trash', 'Delete', { onclick: async () => {
           if (await confirmBox(t('Remove this starter reward?'), t('Delete'), true)) { draft.tasks.splice(index, 1); draw(); }
-        } }, t('Delete'))));
+        } })));
     const boostRow = (boost, index) => h('div.li',
       h('span', '⚡'),
       h('div.grow', h('b', boost.title + ' (' + boost.multiplier + 'x)'), h('div.small.muted', t('Fills your quiet hours'))),
       h('div.row.wrap',
         h('button.btn.ghost.sm', { onclick: () => editBoost(index) }, t('Edit')),
-        h('button.btn.danger.sm', { onclick: async () => {
+        FX.iconButton('trash', 'Delete', { onclick: async () => {
           if (await confirmBox(t('Remove this starter boost?'), t('Delete'), true)) { draft.boosts.splice(index, 1); draw(); }
-        } }, t('Delete'))));
+        } })));
     const perkRow = (trigger, label, icon) => {
       const current = draft[trigger];
       return h('div.li',
@@ -121,9 +121,9 @@
         h('div.grow', h('b', t(label)), h('div.small.muted', current ? current.title : t('Not included'))),
         h('div.row.wrap',
           h('button.btn.ghost.sm', { onclick: () => editReward(label, current, value => { draft[trigger] = value; }) }, t(current ? 'Edit' : 'Add')),
-          current ? h('button.btn.danger.sm', { onclick: async () => {
+          current ? FX.iconButton('trash', 'Delete', { onclick: async () => {
             if (await confirmBox(t('Remove this starter reward?'), t('Delete'), true)) { draft[trigger] = null; draw(); }
-          } }, t('Delete')) : null));
+          } }) : null));
     };
     const draw = () => {
       const bp = types.find(x => x.key === pick), err = h('div.err');
@@ -304,7 +304,7 @@
     const items = [
       ['🎨', 'Add your logo and brand colour', 'Customers see this on their stamp card.', !!b.logo_url, 'shop'],
       ['📍', 'Set your shop location', 'Turns on the “far from shop” check.', b.lat != null && b.lng != null, 'shop'],
-      ['🖨️', 'Print your counter QR card', 'Customers scan it to join in 10 seconds.', printed, 'shop', () => { localStorage['fx_printed_' + code0] = '1'; }],
+      ['🖨️', 'Print your counter QR card', 'Customers scan it to join in 10 seconds.', printed, 'shop'],
       ['👋', 'Get your first customer', 'Share your shop link on WhatsApp.', k.customers > 0, 'shop'],
       ['✅', 'Approve a first purchase', 'Your approval queue lives on this screen.', k.visits_in_period > 0, ''],
       ['💳', 'Choose a plan before the trial ends', 'Keeps your QR and customers live.', !!(S.sub && (S.sub.state === 'active' || S.sub.pending_payment)), 'billing']];
@@ -312,7 +312,7 @@
     if (done === items.length) return null;
     return h('div.card.check-card', h('div.hd', h('div', h('h3', t('Get set up')), h('small.muted', t('{a} of {b} done', { a: done, b: items.length }))), pill(Math.round(100 * done / items.length) + '%', 'info')),
       h('div.meter', h('i', { style: { width: Math.round(100 * done / items.length) + '%' } })),
-      items.map(([em, title, sub, ok, route, fn]) => h('button.todo' + (ok ? '.done' : ''), { type: 'button', onclick: () => { if (fn) fn(); FX.go(route); } },
+      items.map(([em, title, sub, ok, route]) => h('button.todo' + (ok ? '.done' : ''), { type: 'button', onclick: () => FX.go(route) },
         h('span.dot2', ok ? '✓' : ''), h('div.grow', h('b', t(title)), h('div', h('small', t(sub)))), h('span', em))));
   }
   R[''] = async function () {
@@ -336,6 +336,9 @@
         pend.length ? h('div.approval-list', pend.map(e => queueRow(e, refresh))) : empty('All caught up', 'New purchases from customers show up here.')),
       reqs.length || todays.length ? h('div.card', h('h3', t('Bookings')), bookingQueue(reqs.concat(todays), refresh)) : null,
       redeemBox(redemptions), setupCard(k),
+      h('div.card.stack', h('div', h('h3', t('Support OFFLet')),
+        h('p.muted.small', t('Your support helps us keep OFFLet improving for shops and customers.')),
+        FX.donationButton('Your support helps us keep OFFLet improving for shops and customers.'))),
       k.rating_count || k.customers ? h('div.g4', kpi('Customers', k.customers), kpi('Active this month', k.active_30d), kpi('Come back rate', k.repeat_rate + '%', t('customers with 2+ visits')), kpi('Visits in 30 days', k.visits_in_period, t('{n}% from returning customers', { n: k.returning_share }))) : null,
       k.customers ? h('div.card', h('h3', t('Visits, last 30 days')), FX.barChart(ins.series, 'visits')) : h('div.card.stack', h('h3', t('Get your first customers')), h('p.muted', t('Print your QR code and place it at the counter.')), h('a.btn', { href: '#/shop' }, t('Get my QR code'))),
       ins.tips.length ? h('div.stack', ins.tips.map(x => { const [msg, label, fn] = TIPS[x.key](x); return h('div.card.row', h('span', { style: 'font-size:calc(22px * var(--font-scale, .8))' }, '💡'), h('p.grow', msg), h('button.btn.soft.sm', { onclick: fn }, label)); })) : null,
@@ -401,7 +404,7 @@
     const title = inp({ value: 'Loyalty Rewards', maxlength: 120 });
     const rows = h('div.stack');
     const addRow = () => { const r = { title: inp({ ph: 'e.g. Buy 5 coffees' }), type: sel(TASK_TYPES, 'count'), target: inp({ type: 'number', min: '1', value: '5' }), item: inp({ ph: 'Item name (optional)' }), rt: inp({ ph: 'Reward, e.g. Free coffee' }), rtype: sel(REWARD_TYPES, 'free_item'), rv: inp({ type: 'number', min: '0', value: '0' }) };
-      r.el = h('div.card.stack', field('Task', r.title), h('div.g2', field('Counts', r.type), field('Target', r.target)), field('Item name', r.item), field('Reward', r.rt), h('div.g2', field('Reward type', r.rtype), field('Value (₹ or %)', r.rv)), h('button.btn.ghost.sm', { onclick: () => { list.splice(list.indexOf(r), 1); r.el.remove(); } }, t('Remove')));
+      r.el = h('div.card.stack', field('Task', r.title), h('div.g2', field('Counts', r.type), field('Target', r.target)), field('Item name', r.item), field('Reward', r.rt), h('div.g2', field('Reward type', r.rtype), field('Value (₹ or %)', r.rv)), FX.iconButton('trash', 'Remove', { onclick: () => { list.splice(list.indexOf(r), 1); r.el.remove(); } }));
       list.push(r); rows.appendChild(r.el); };
     const list = []; addRow();
     const err = h('div.err');
@@ -547,15 +550,16 @@
         const rewardRows = tk.rewards.map(r => {
           const rewardStats = stats[r.id], canDelete = rewardStats && rewardStats.participants === 0;
           return h('div.row.wrap', h('span.grow.small.muted', '🎁 ' + r.title),
-            p.archived ? null : h('button.btn.danger.sm', {
+            p.archived ? null : FX.iconButton('trash', 'Delete reward', {
               disabled: !canDelete,
               title: canDelete ? t('Delete this reward') : rewardStats ? t('Customers are already using this reward') : t('Customer activity could not be checked'),
+              'aria-label': t('Delete reward'),
               onclick: e => busy(e.target, async () => {
                 if (!await confirmBox(t('Delete this reward? This removes only this reward and cannot be undone.'), t('Delete reward'), true)) return;
                 await api('rewards/' + r.id + '/', 'DELETE');
                 await FX.reloadShops(); toast(t('Reward deleted')); onDone();
               })
-            }, t('Delete reward')));
+            }));
         });
         return h('div.li', { style: 'align-items:flex-start' }, h('div.grow.stack.s', h('b', tk.title), h('div.stack.s', rewardRows),
           st ? h('small', '👥 ' + t('{n} collecting', { n: st.in_progress }) + (st.available ? ' · 🎁 ' + t('{n} ready', { n: st.available }) : '') + (st.redeemed ? ' · ✅ ' + t('{n} redeemed', { n: st.redeemed }) : '')) : null),
@@ -563,7 +567,7 @@
       }),
       p.archived ? null : h('div.row.wrap', h('button.btn.soft.sm', { onclick: () => addTaskEditor(p, onDone) }, '+ ' + t('Add reward')), h('button.btn.ghost.sm', { onclick: () => programEditor(p, onDone) }, t('Rename and dates')),
         h('button.btn.ghost.sm', { onclick: e => busy(e.target, async () => { await api('programs/' + p.id + '/', 'PATCH', { active: !p.active }); await FX.reloadShops(); onDone(); }) }, t(p.active ? 'Pause' : 'Resume')),
-        h('button.btn.danger.sm', { onclick: async () => { if (await confirmBox(t('Delete this program? If customers already have progress it is archived instead.'), t('Delete'), true)) { await api('programs/' + p.id + '/', 'DELETE'); await FX.reloadShops(); onDone(); } } }, t('Delete'))));
+        FX.iconButton('trash', 'Delete', { onclick: async () => { if (await confirmBox(t('Delete this program? If customers already have progress it is archived instead.'), t('Delete'), true)) { await api('programs/' + p.id + '/', 'DELETE'); await FX.reloadShops(); onDone(); } } })));
   }
   function boostEditor(b, onDone) {
     const title = inp({ value: b ? b.title : '', maxlength: 80, ph: 'e.g. Tuesday double stamps' }), mult = sel([[2, '2x'], [3, '3x']], b ? b.multiplier : 2);
@@ -641,14 +645,14 @@
         await api('b/' + code() + '/coin-rewards/' + reward.id + '/', 'PATCH', { active: !reward.active });
         await onDone();
       }) }, t(reward.active ? 'Hide' : 'Show'))),
-      reward.redemptions_count === 0 ? h('button.btn.danger.sm', { onclick: async e => {
+      reward.redemptions_count === 0 ? FX.iconButton('trash', 'Delete item', { onclick: async e => {
         if (!await confirmBox(t('Delete this coin item permanently? It has no redemption history.'), t('Delete item'), true)) return;
         await busy(e.target, async () => {
           await api('b/' + code() + '/coin-rewards/' + reward.id + '/', 'DELETE');
           toast(t('Coin item deleted.'));
           await onDone();
         });
-      } }, t('Delete')) : null));
+      } }) : null));
     const pending = redemptions.length ? h('div.card.stack',
       h('div.hd', h('h3', t('Coin redemption requests')), pill(redemptions.length, 'warn')),
       redemptions.map(item => h('div.li.coin-redemption-row',
@@ -772,7 +776,7 @@
         h('div.card', boosts.length ? boosts.map(b => h('div.li', h('div.grow', h('b', b.title + ' (' + b.multiplier + 'x)'), h('div.small.muted', (b.weekdays ? b.weekdays.split(',').map(i => wd(+i)).join(', ') : t('Every day')) + (b.start_time ? ' · ' + b.start_time.slice(0, 5) + '-' + b.end_time.slice(0, 5) : ''))),
           h('button.btn.ghost.sm', { onclick: e => busy(e.target, async () => { await api('boosts/' + b.id + '/', 'PATCH', { active: !b.active }); done(); }) }, t(b.active ? 'Pause' : 'Resume')),
           h('button.btn.ghost.sm', { onclick: () => boostEditor(b, done) }, t('Edit')),
-          h('button.btn.danger.sm', { onclick: e => busy(e.target, async () => { await api('boosts/' + b.id + '/', 'DELETE'); done(); }) }, t('Delete')))) : empty('No boosts yet'))),
+          FX.iconButton('trash', 'Delete', { onclick: e => busy(e.target, async () => { await api('boosts/' + b.id + '/', 'DELETE'); done(); }) }))) : empty('No boosts yet'))),
       h('div.section', h('h2', { style: 'margin-bottom:12px' }, t('Membership tiers')), h('div.card.stack', h('p.muted.small', t('Tiers are based on total visits. Perks are things you honour at the counter.')),
         h('div.g2', field('Silver after (visits)', silver), field('Gold after (visits)', gold)), h('div.g2', field('Silver perk', sp), field('Gold perk', gp)),
         h('button.btn.sm', { style: 'justify-self:start', onclick: e => busy(e.target, async () => { await api('b/' + code() + '/settings/', 'PATCH', { tier_silver_visits: +silver.value, tier_gold_visits: +gold.value, silver_perk: sp.value, gold_perk: gp.value }); await FX.reloadShops(); toast(t('Saved')); }) }, t('Save tiers')))));

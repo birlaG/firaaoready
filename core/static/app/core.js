@@ -49,6 +49,7 @@
     bell: '<path d="M18 8a6 6 0 0 0-12 0c0 7-3 8-3 9.500h18C21 16 18 15 18 8M10 21h4"/>',
     check: '<path d="m5 12.500 4.500 4.500L19 7"/>',
     more: '<circle cx="5" cy="12" r="1.500"/><circle cx="12" cy="12" r="1.500"/><circle cx="19" cy="12" r="1.500"/>',
+    trash: '<path d="M4 7h16M10 11v6M14 11v6M5 7l1 14h12l1-14M9 7V4h6v3"/>',
     star: '<path d="m12 3 2.700 5.600 6.100.8-4.500 4.200 1.100 6.100L12 16.800 6.600 19.700l1.100-6.100L3.200 9.400l6.100-.8z"/>',
     scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>',
     pie: '<path d="M12 3v9h9a9 9 0 1 1-9-9z"/>',
@@ -57,6 +58,8 @@
   };
   const ico = n => { const s = h('span'); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; return s.firstChild; };
   FX.ico = ico;
+  FX.iconButton = (icon, label, props) => h('button.iconbtn.iconbtn-danger',
+    Object.assign({ type: 'button', 'aria-label': t(label), title: t(label) }, props), ico(icon));
 
   /* ---------------- formatting ---------------- */
   const loc = () => (FX.lang === 'hi' ? 'hi-IN' : 'en-IN');
@@ -367,6 +370,61 @@
     }
   }
   Object.assign(FX, { toast, activityToast, modal, confirmBox, busy });
+  FX.donationButton = function (description) {
+    return h('button.btn.soft.block', { type: 'button', onclick: () => {
+      const amount = inp({ type: 'number', inputmode: 'decimal', min: '1', max: '100000', step: '0.01', required: true,
+        ph: 'Donation amount (₹)', 'aria-label': t('Donation amount in rupees') });
+      const error = h('p.err', { role: 'alert' });
+      let dialog;
+      const pay = h('button.btn.block', { type: 'button', onclick: e => busy(e.currentTarget, async () => {
+        const value = Number(amount.value);
+        if (!amount.value || !amount.checkValidity() || !Number.isFinite(value) || value < 1 || value > 100000) {
+          error.textContent = t('Enter an amount between ₹1 and ₹100,000, in whole paise.');
+          amount.focus();
+          return;
+        }
+        error.textContent = '';
+        const order = await api('billing/donation/order/', 'POST', { amount: amount.value });
+        if (order.method === 'upi') {
+          dialog.close();
+          toast(t('Opening your UPI app to pay OFFLet.'));
+          location.href = order.upi_link;
+          return;
+        }
+        try {
+          await FX.loadRazorpay();
+        } catch (failure) {
+          if (order.upi_link) {
+            dialog.close();
+            toast(t('Razorpay is unavailable. Opening your UPI app instead.'));
+            location.href = order.upi_link;
+            return;
+          }
+          throw failure;
+        }
+        const checkout = new window.Razorpay({
+          key: order.key, order_id: order.order_id, amount: order.amount, currency: order.currency,
+          name: 'OFFLet', description: t('Voluntary support for OFFLet'), image: FX.designIcon(),
+          theme: { color: FX.brandColor() },
+          handler: async response => {
+            try {
+              const result = await api('billing/donation/verify/', 'POST', response);
+              dialog.close();
+              toast(FX.tr(result.detail) || t('Thank you for supporting OFFLet.'));
+            } catch (failure) {
+              toast(failure.message, true);
+            }
+          }
+        });
+        checkout.on('payment.failed', response => toast(response.error?.description || t('Payment failed. Please try again.'), true));
+        dialog.close();
+        checkout.open();
+      }) }, t('Continue to payment'));
+      dialog = modal(t('Support OFFLet'), h('div.stack',
+        h('p.muted', t(description)),
+        field('Donation amount (₹)', amount), error, pay));
+    } }, t('Donate to OFFLet'));
+  };
 
   /* ---------------- components ---------------- */
   const field = (label, input, hint) => h('label.field', h('span', t(label)), input, hint ? h('small', t(hint)) : null);
@@ -943,7 +1001,7 @@
     return h('div.stack.l', h('h1', t('Account')),
       designCard ? h('div.card.stack', h('h3', t('Global interface design')), designCard) : null,
       h('div.card.stack', h('div.row', avatar(me.name, img), h('div.grow', h('b', me.name || t('Add your name')), h('div.muted.small', me.mobile)), h('button.btn.ghost.sm', { onclick: () => photo.click() }, t('Change photo')), photo),
-        field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => { await api('me/profile/', 'PATCH', { name: name.value }); S.user = null; toast(t('Saved')); }) }, t('Save name'))),
+        field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => { await api('me/profile/', 'PATCH', { name: name.value }); S.user = null; await FX.render(true); toast(t('Saved')); }) }, t('Save name'))),
       h('div.card.stack', h('h3', t('Password recovery')), h('p.small.muted', t('Add a verified email to receive password-reset codes when SMS is unavailable.')),
         field('Recovery email', recoveryEmail), recoveryStatus,
         h('button.btn.ghost', { onclick: e => busy(e.target, async () => {

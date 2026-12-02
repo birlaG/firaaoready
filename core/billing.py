@@ -211,8 +211,8 @@ def verify(request):
 @api_view(["POST"])
 @throttle_classes([DonationThrottle])
 def donation_order(request):
-    if request.user.role != "customer":
-        raise PermissionDenied("Customer account required.")
+    if request.user.role not in ("customer", "owner"):
+        raise PermissionDenied("Customer or shop-owner account required.")
     try:
         amount = Decimal(str(request.data.get("amount", "")))
     except (InvalidOperation, ValueError, TypeError) as exc:
@@ -243,8 +243,8 @@ def donation_order(request):
 
 @api_view(["POST"])
 def donation_verify(request):
-    if request.user.role != "customer":
-        raise PermissionDenied("Customer account required.")
+    if request.user.role not in ("customer", "owner"):
+        raise PermissionDenied("Customer or shop-owner account required.")
     order_id = str(request.data.get("razorpay_order_id", ""))
     payment_id = str(request.data.get("razorpay_payment_id", ""))
     signature = str(request.data.get("razorpay_signature", ""))

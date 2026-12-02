@@ -7,7 +7,7 @@
 
   /* ---------- bookings (owner + staff) ---------- */
   async function bookingsPage() {
-    const tab = (location.hash.split('/')[1]) || 'open';
+    const tab = (location.hash.replace(/^#\/?/, '').split('/')[1]) || 'open';
     const q = tab === 'today' ? '?when=today' : tab === 'history' ? '?status=completed' : '?status=open';
     const list = await api('b/' + code() + '/bookings/' + q);
     const done = () => FX.render(true);
@@ -40,7 +40,7 @@
         field('Item name', row.name),
         h('div.g2', field('Price (₹)', row.price), type.value === 'fixed_price' ? field('Offer price (₹)', row.offerPrice) : null),
         field('Image', row.image),
-        rows.length > 1 ? h('button.btn.ghost.sm', { onclick: () => { rows.splice(index, 1); drawProducts(); } }, t('Remove item')) : null)));
+        rows.length > 1 ? FX.iconButton('trash', 'Remove item', { onclick: () => { rows.splice(index, 1); drawProducts(); } }) : null)));
     };
     const drawType = () => {
       discountField.replaceChildren(type.value === 'percent_off' ? field('Discount (%)', discount) : null);
@@ -56,7 +56,7 @@
         h('div.row.between.wrap', h('div.stack.s', h('b', (offer.title ? offer.title + ' · ' : '') + (offer.offer_type === 'percent_off' ? Number(offer.value) + '% off' : offer.offer_type === 'fixed_price' ? t('Fixed price') : t('Buy 1 get 1'))),
           offer.ends_on ? h('small' + (offer.expired ? '.err' : '.muted'), offer.expired ? t('Ended on {d}', { d: offer.ends_on }) : t('Valid till {d}', { d: offer.ends_on })) : h('small.muted', t('No end date'))),
           h('div.row.wrap', h('button.btn.ghost.sm', { onclick: e => busy(e.target, async () => { await api('b/' + code() + '/offers/' + offer.id + '/', 'PATCH', { active: !offer.active }); await loadOffers(); }) }, t(offer.active ? 'Turn off' : 'Turn on')),
-            h('button.btn.danger.sm', { onclick: async e => { if (await confirmBox(t('Delete this offer permanently? Customers will no longer see it.'), t('Delete offer'), true)) { await busy(e.target, async () => { await api('b/' + code() + '/offers/' + offer.id + '/', 'DELETE'); await loadOffers(); }); } } }, t('Delete')),
+            FX.iconButton('trash', 'Delete offer', { onclick: async e => { if (await confirmBox(t('Delete this offer permanently? Customers will no longer see it.'), t('Delete offer'), true)) { await busy(e.target, async () => { await api('b/' + code() + '/offers/' + offer.id + '/', 'DELETE'); await loadOffers(); }); } } }),
             offer.active && !offer.expired ? null : h('small.muted', t('Hidden from customers')))),
         offer.expired || offer.ends_on ? h('div.row.wrap', h('small.muted', t('Extend until')), ...[7, 30].map(n => h('button.btn.ghost.sm', { onclick: e => busy(e.target, async () => {
           const d = new Date(Date.now() + n * 864e5); const iso = new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
@@ -70,7 +70,7 @@
             ? h('img.offer-thumb', { src: item.image, alt: item.name, loading: 'lazy', decoding: 'async' })
             : h('div.offer-thumb-placeholder', { 'aria-hidden': 'true' }, '✦');
           const savings = offer.offer_type === 'bogo' ? 0 : Math.max(0, price - current);
-          const removeItem = h('button.btn.ghost.sm', {
+          const removeItem = FX.iconButton('trash', 'Remove item', {
             onclick: async e => {
               if (!await confirmBox(t('Remove this item? Any requests for it will also be removed.'), t('Remove item'), true)) return;
               await busy(e.target, async () => {
@@ -78,7 +78,7 @@
                 await Promise.all([loadOffers(), loadOfferInterests()]);
               });
             }
-          }, t('Remove item'));
+          });
           return h('div.offer-admin-item', image,
             h('div.offer-admin-copy', h('b.offer-item-name', item.name),
               h('div.offer-price', offer.offer_type === 'bogo'
@@ -89,7 +89,7 @@
         }))) : [empty('No offers yet', 'Add an offer to show it to everyone on your shop page.')]));
     };
     const loadOfferInterests = async () => {
-      const interests = await api('b/' + code() + '/offer-interests/');
+      const interests = (await api('b/' + code() + '/offer-interests/')).filter(interest => interest.status !== 'closed');
       interestPanel.hidden = interests.length === 0;
       interestList.replaceChildren(...(interests.length ? interests.map(interest => {
         const status = interest.status === 'new' ? ['New request', 'info'] :
@@ -140,7 +140,8 @@
 
   /* ---------- insights ---------- */
   R.insights = async function () {
-    const days = +(location.hash.split('/')[1]) || 30;
+    const requestedDays = Number(location.hash.replace(/^#\/?/, '').split('/')[1]);
+    const days = [7, 30, 90].includes(requestedDays) ? requestedDays : 30;
     const [d, fb] = await Promise.all([api('b/' + code() + '/insights/?days=' + days), api('b/' + code() + '/feedback/')]);
     const k = d.kpis, segName = Object.fromEntries(FX.SEG);
     const maxHour = Math.max(1, ...d.hours.map(x => x.count));
@@ -600,7 +601,7 @@
     const edit = (s) => {
       const name = inp({ value: s ? s.name : '', maxlength: 80 }), price = inp({ type: 'number', min: '0', value: s ? s.price : 0 }), dur = inp({ type: 'number', min: '5', max: '600', value: s ? s.duration_min : 30 });
       const m = modal(t(s ? 'Edit service' : 'New service'), h('div.stack', field('Name', name), h('div.g2', field('Price (₹)', price), field('Minutes', dur)), h('div.row',
-        s ? h('button.btn.danger', { onclick: e => busy(e.target, async () => { await api('services/' + s.id + '/', 'DELETE'); m.close(); load(); }) }, t('Delete')) : null,
+        s ? FX.iconButton('trash', 'Delete', { onclick: e => busy(e.target, async () => { await api('services/' + s.id + '/', 'DELETE'); m.close(); load(); }) }) : null,
         h('button.btn.grow', { onclick: e => busy(e.target, async () => { const b = { name: name.value, price: price.value, duration_min: dur.value }; await api(s ? 'services/' + s.id + '/' : 'b/' + code() + '/services/', s ? 'PATCH' : 'POST', b); m.close(); load(); }) }, t('Save')))));
     };
     const load = async () => { const l = await api('b/' + code() + '/services/'); box.replaceChildren(...(l.length ? l.map(s => h('div.li.click', { onclick: () => edit(s) }, h('span.grow', s.name + (s.active ? '' : ' (' + t('hidden') + ')')), h('small.muted', s.duration_min + ' min'), h('b.num', FX.rupee(s.price)))) : [h('p.muted', t('Add the services customers can book.'))])); };
@@ -612,7 +613,7 @@
   }
   function teamCard() {
     const box = h('div.stack.s');
-    const load = async () => { const l = await api('b/' + code() + '/staff/'); box.replaceChildren(...(l.length ? l.map(s => h('div.li', h('span.grow', s.name || s.mobile, h('small.muted', ' ' + s.mobile)), h('button.btn.danger.sm', { onclick: async () => { if (await confirmBox(t('Remove this team member?'), t('Remove'), true)) { await api('b/' + code() + '/staff/', 'DELETE', { mobile: s.mobile }); load(); } } }, t('Remove')))) : [h('p.muted', t('Add a cashier so they can approve purchases and redeem rewards.'))])); };
+    const load = async () => { const l = await api('b/' + code() + '/staff/'); box.replaceChildren(...(l.length ? l.map(s => h('div.li', h('span.grow', s.name || s.mobile, h('small.muted', ' ' + s.mobile)), FX.iconButton('trash', 'Remove', { onclick: async () => { if (await confirmBox(t('Remove this team member?'), t('Remove'), true)) { await api('b/' + code() + '/staff/', 'DELETE', { mobile: s.mobile }); load(); } } }))) : [h('p.muted', t('Add a cashier so they can approve purchases and redeem rewards.'))])); };
     load();
     const add = () => { const n = inp({ maxlength: 60 }), mo = inp({ type: 'tel' }), pw = inp({ type: 'password', autocomplete: 'new-password' });
       const m = modal(t('Add team member'), h('div.stack', field('Name', n), field('Mobile number', mo), field('Password', pw, 'They log in with their mobile number and this password.'), h('button.btn', { onclick: e => busy(e.target, async () => { await api('b/' + code() + '/staff/', 'POST', { name: n.value, mobile: mo.value.trim(), password: pw.value }); m.close(); load(); }) }, t('Add')))); };

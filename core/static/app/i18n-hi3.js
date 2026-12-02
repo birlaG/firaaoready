@@ -169,6 +169,7 @@ Object.assign(window.FX_HI, {
 Object.assign(window.FX_HI, {
 "Support OFFLet": "OFFLet को सहयोग दें",
 "OFFLet is free for customers. Your voluntary support helps keep it available.": "OFFLet ग्राहकों के लिए मुफ़्त है। आपका स्वैच्छिक सहयोग इसे उपलब्ध रखने में मदद करता है।",
+"Your support helps us keep OFFLet improving for shops and customers.": "आपका सहयोग हमें दुकानों और ग्राहकों के लिए OFFLet को बेहतर बनाने में मदद करता है।",
 "Donate to OFFLet": "OFFLet को दान दें",
 "Donation amount (₹)": "दान राशि (₹)",
 "Donation amount in rupees": "रुपयों में दान राशि",
