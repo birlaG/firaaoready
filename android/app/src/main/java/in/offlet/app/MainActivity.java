@@ -8,22 +8,76 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import androidx.browser.customtabs.CustomTabColorSchemeParams;
+import androidx.browser.customtabs.CustomTabsCallback;
+import androidx.browser.customtabs.CustomTabsClient;
+import androidx.browser.customtabs.CustomTabsServiceConnection;
+import androidx.browser.customtabs.CustomTabsSession;
 import androidx.browser.customtabs.CustomTabsIntent;
+import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 
 public final class MainActivity extends Activity {
     private static final Uri START_URL = Uri.parse("https://offlet.in/app/");
+    private static final int BRAND_COLOR = Color.rgb(94, 53, 177);
+
+    private boolean serviceBound;
+    private boolean launchStarted;
+
+    private final CustomTabsServiceConnection serviceConnection = new CustomTabsServiceConnection() {
+        @Override
+        public void onCustomTabsServiceConnected(android.content.ComponentName name, CustomTabsClient client) {
+            client.warmup(0L);
+            CustomTabsSession session = client.newSession(new CustomTabsCallback());
+            if (session == null) {
+                openBrowserFallback();
+                return;
+            }
+
+            try {
+                new TrustedWebActivityIntentBuilder(START_URL)
+                        .setDefaultColorSchemeParams(
+                                new CustomTabColorSchemeParams.Builder().setToolbarColor(BRAND_COLOR).build())
+                        .build(session)
+                        .launchTrustedWebActivity(MainActivity.this);
+                launchStarted = true;
+                finish();
+            } catch (ActivityNotFoundException exception) {
+                openBrowserFallback();
+            }
+        }
+
+        @Override
+        public void onServiceDisconnected(android.content.ComponentName name) {
+            if (!launchStarted) {
+                openBrowserFallback();
+            }
+        }
+    };
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        openOfflet();
+        String browserPackage = CustomTabsClient.getPackageName(this, null);
+        if (browserPackage == null) {
+            openBrowserFallback();
+            return;
+        }
+
+        serviceBound = CustomTabsClient.bindCustomTabsService(this, browserPackage, serviceConnection);
+        if (!serviceBound) {
+            openBrowserFallback();
+        }
     }
 
-    private void openOfflet() {
+    private void openBrowserFallback() {
+        if (launchStarted) {
+            return;
+        }
+        launchStarted = true;
         try {
             new CustomTabsIntent.Builder()
                     .setShowTitle(true)
-                    .setToolbarColor(Color.rgb(94, 53, 177))
+                    .setToolbarColor(BRAND_COLOR)
                     .build()
                     .launchUrl(this, START_URL);
             finish();
@@ -35,5 +89,14 @@ public final class MainActivity extends Activity {
                 Toast.makeText(this, "Install a web browser to open OFFLet.", Toast.LENGTH_LONG).show();
             }
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (serviceBound) {
+            unbindService(serviceConnection);
+            serviceBound = false;
+        }
+        super.onDestroy();
     }
 }
