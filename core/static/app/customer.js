@@ -132,6 +132,74 @@
         s.next_booking ? h('span.pill', '📅 ' + FX.fmtDT(s.next_booking.starts_at)) : null,
         tier.next ? h('small', t('{n} more visits to {tier}', { n: tier.to_next, tier: t(tier.next === 'gold' ? 'Gold' : 'Silver') })) : null));
   }
+  function shopAdBanner() {
+    const collapsed = localStorage.getItem('fx_shop_ads_collapsed') === '1';
+    const link = h('a.local-ad-link', { href: '#', hidden: true });
+    const content = h('div.local-ad-content', { hidden: collapsed }, link);
+    const toggle = h('button.local-ad-toggle', {
+      type: 'button',
+      'aria-expanded': String(!collapsed),
+      'aria-label': t(collapsed ? 'Show shop ads' : 'Hide shop ads'),
+      title: t(collapsed ? 'Show shop ads' : 'Hide shop ads'),
+      onclick: () => {
+        content.hidden = !content.hidden;
+        const isExpanded = !content.hidden;
+        toggle.textContent = isExpanded ? '⌃' : '⌄';
+        toggle.setAttribute('aria-expanded', String(isExpanded));
+        toggle.setAttribute('aria-label', t(isExpanded ? 'Hide shop ads' : 'Show shop ads'));
+        toggle.title = t(isExpanded ? 'Hide shop ads' : 'Show shop ads');
+        localStorage.setItem('fx_shop_ads_collapsed', isExpanded ? '0' : '1');
+      }
+    }, collapsed ? '⌄' : '⌃');
+    const shell = h('section.local-ad-shell', { hidden: true, 'aria-label': t('Nearby shop ads') },
+      h('div.local-ad-heading', h('span', t('Nearby shops')), toggle), content);
+    let timer = null;
+    let ads = [];
+    let current = 0;
+    const show = index => {
+      current = index;
+      const ad = ads[current];
+      link.href = '#/shop/' + encodeURIComponent(ad.shop_code);
+      link.setAttribute('aria-label', t('Visit {shop}', { shop: ad.name }));
+      link.replaceChildren(
+        h('img', { src: ad.banner_image_url, alt: ad.name }),
+        h('span.local-ad-caption', h('span.local-ad-sponsored', t('Sponsored')), h('b', ad.name),
+          ad.distance_km != null ? h('small', ad.distance_km < 1 ? '< 1 km' : ad.distance_km + ' km') : null)
+      );
+      link.hidden = false;
+    };
+    const refresh = async userLoc => {
+      if (timer) clearInterval(timer);
+      timer = null;
+      try {
+        const params = new URLSearchParams();
+        if (userLoc) { params.set('lat', userLoc.lat); params.set('lng', userLoc.lng); }
+        const result = await api('shops/ads/?' + params.toString());
+        ads = Array.isArray(result.shops) ? result.shops : [];
+        if (!ads.length) { shell.hidden = true; return; }
+        content.replaceChildren(link);
+        shell.hidden = false;
+        show(0);
+        timer = setInterval(() => {
+          if (!shell.isConnected) { clearInterval(timer); timer = null; return; }
+          if (content.hidden || ads.length < 2) return;
+          link.classList.add('changing');
+          setTimeout(() => {
+            if (!shell.isConnected) return;
+            show((current + 1) % ads.length);
+            link.classList.remove('changing');
+          }, 180);
+        }, 2000);
+      } catch (error) {
+        shell.hidden = false;
+        content.hidden = false;
+        content.replaceChildren(h('p.local-ad-error', t('Shop ads are unavailable right now.')));
+        console.error('Could not load nearby shop ads:', error);
+      }
+    };
+    refresh();
+    return { element: shell, refresh };
+  }
   R[''] = async function () {
     const w = await api('me/wallet/');
     const code = inp({ ph: 'Shop code', maxlength: 12, 'aria-label': t('Shop code') });
@@ -142,6 +210,7 @@
     const discoverBox = h('div.g2');
     let userLoc = null;
     let categoriesLoaded = false;
+    const shopAds = shopAdBanner();
     const discover = async () => {
       discoverBox.replaceChildren(h('div.card.muted', t('Finding shops...')));
       try {
@@ -187,6 +256,7 @@
       navigator.geolocation.getCurrentPosition(pos => {
         userLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude };
         discover();
+        shopAds.refresh(userLoc);
       }, () => toast(t('Location permission was denied. Search by name instead.')), {
         enableHighAccuracy: false, timeout: 10000, maximumAge: 300000
       });
@@ -201,7 +271,7 @@
       tiles);
     const how = h('div.card.stack', h('h3', t('How it works')),
       [['📷', 'Scan the QR code at the counter'], ['✅', 'Tap once after you buy to collect a stamp'], ['🎁', 'Show your reward pass and enjoy']].map(([e, x]) => h('div.row', h('span', { style: 'font-size:calc(26px * var(--font-scale, .8))' }, e), h('span', t(x)))));
-    return h('div.stack.l.customer-home', hero,
+    return h('div.stack.l.customer-home', shopAds.element, hero,
       w.shops.length ? h('div.section-t', t('My shops')) : null,
       w.shops.length ? h('div.g2', w.shops.map(shopCard)) : how,
       h('div.card.stack', h('div.row.between', h('h3', t('Discover shops')), nearbyBtn),

@@ -209,6 +209,52 @@ def discover_shops(request):
 
 @api_view(["GET"])
 @permission_classes([AllowAny])
+def advertising_shops(request):
+    """Return live, non-demo shops that have uploaded a customer-home banner."""
+    raw_lat, raw_lng = request.GET.get("lat"), request.GET.get("lng")
+    if (raw_lat is None) != (raw_lng is None):
+        raise ValidationError("Provide both latitude and longitude.")
+    try:
+        lat = float(raw_lat) if raw_lat is not None else None
+        lng = float(raw_lng) if raw_lng is not None else None
+    except (TypeError, ValueError):
+        raise ValidationError("Provide valid latitude and longitude.")
+    if lat is not None and (not math.isfinite(lat) or not -90 <= lat <= 90):
+        raise ValidationError({"lat": "Latitude must be between -90 and 90."})
+    if lng is not None and (not math.isfinite(lng) or not -180 <= lng <= 180):
+        raise ValidationError({"lng": "Longitude must be between -180 and 180."})
+
+    candidates = Business.objects.filter(status="active", is_demo=False).exclude(
+        banner_image=""
+    ).select_related("owner").order_by("name")
+    shops = []
+    rad = math.pi / 180
+    for biz in candidates:
+        if not biz.is_live:
+            continue
+        distance_km = None
+        if lat is not None and lng is not None and biz.lat is not None and biz.lng is not None:
+            dlat, dlng = (biz.lat - lat) * rad, (biz.lng - lng) * rad
+            a = math.sin(dlat / 2) ** 2 + math.cos(lat * rad) * math.cos(biz.lat * rad) * math.sin(dlng / 2) ** 2
+            distance_km = 6371 * 2 * math.atan2(math.sqrt(a), math.sqrt(max(0, 1 - a)))
+        shops.append({
+            "name": biz.name,
+            "shop_code": biz.shop_code,
+            "tagline": biz.tagline,
+            "banner_image_url": biz.banner_image.url,
+            "distance_km": round(distance_km, 1) if distance_km is not None else None,
+        })
+    if lat is not None and lng is not None:
+        shops.sort(key=lambda shop: (
+            shop["distance_km"] is None,
+            shop["distance_km"] if shop["distance_km"] is not None else 0,
+            shop["name"],
+        ))
+    return Response({"shops": shops[:20]})
+
+
+@api_view(["GET"])
+@permission_classes([AllowAny])
 def public_business(request, code):
     """Landing page data for the scanned QR: profile, active programs, Pay link."""
     biz = get_object_or_404(Business, shop_code=code)

@@ -49,9 +49,16 @@ def business_settings(request, code):
     upi = request.data.get("pay_upi_id")
     if upi and Business.objects.filter(pay_upi_id=upi).exclude(pk=biz.pk).exists():
         raise ValidationError("This UPI ID is already registered.")
+    remove_banner = str(request.data.get("remove_banner_image", "")).lower() in ("true", "1", "on")
+    if remove_banner and request.data.get("banner_image"):
+        raise ValidationError("Choose either a new banner image or remove the current one.")
     s = BusinessSerializer(biz, data=request.data, partial=True)
     s.is_valid(raise_exception=True)
     s.save()
+    if remove_banner and biz.banner_image:
+        biz.banner_image.delete(save=False)
+        biz.banner_image = ""
+        biz.save(update_fields=["banner_image"])
     return Response(s.data)
 
 

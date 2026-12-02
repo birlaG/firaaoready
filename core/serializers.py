@@ -17,9 +17,13 @@ SOCIAL_URL_DOMAINS = {
 
 class BusinessSerializer(serializers.ModelSerializer):
     logo_url = serializers.SerializerMethodField()
+    banner_image_url = serializers.SerializerMethodField()
 
     def get_logo_url(self, o):
         return o.logo.url if o.logo else ""
+
+    def get_banner_image_url(self, o):
+        return o.banner_image.url if o.banner_image else ""
 
     def validate_brand_color(self, v):
         if v and not re.fullmatch(r"#[0-9a-fA-F]{6}", v):
@@ -29,6 +33,11 @@ class BusinessSerializer(serializers.ModelSerializer):
     def validate_logo(self, f):
         if f and f.size > 2 * 1024 * 1024:
             raise serializers.ValidationError("Logo must be 2 MB or smaller.")
+        return f
+
+    def validate_banner_image(self, f):
+        if f and f.size > 2 * 1024 * 1024:
+            raise serializers.ValidationError("Banner image must be 2 MB or smaller.")
         return f
 
     def validate(self, d):
@@ -63,11 +72,15 @@ class BusinessSerializer(serializers.ModelSerializer):
         fields = ["name", "category", "tagline", "address", "lat", "lng", "hours", "language",
                   "pay_upi_id", "shop_code", "is_demo", "approval_mode", "cooldown_minutes", "daily_cap",
                   "require_bill_photo", "max_distance_m",
-                  "brand_color", "logo", "logo_url", "about", "phone", "whatsapp", "maps_url",
+                  "brand_color", "logo", "logo_url", "banner_image", "banner_image_url",
+                  "about", "phone", "whatsapp", "maps_url",
                   "instagram_url", "facebook_url", "youtube_url", "tiktok_url", "x_url",
                   "tier_silver_visits", "tier_gold_visits", "silver_perk", "gold_perk", "bookings_enabled"]
         read_only_fields = ["shop_code", "is_demo"]
-        extra_kwargs = {"logo": {"write_only": True, "required": False}}
+        extra_kwargs = {
+            "logo": {"write_only": True, "required": False},
+            "banner_image": {"write_only": True, "required": False},
+        }
 
 
 class RewardSerializer(serializers.ModelSerializer):

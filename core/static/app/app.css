@@ -414,6 +414,20 @@ body{background:radial-gradient(1200px 420px at 50% -120px,#dff1ec 0%,transparen
 .customer-home .shopcard h3{font-size:calc(16px * var(--font-scale, .8))}
 .customer-home .shopcard .logo-s{width:36px;height:36px}
 .customer-home .shopcard .pill,.customer-home .shopcard .meta small{font-size:calc(10px * var(--font-scale, .8))}
+.local-ad-shell{display:grid;gap:4px;min-width:0;padding:4px 8px;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:var(--sh1)}
+.local-ad-heading{display:flex;align-items:center;justify-content:space-between;min-height:20px;color:var(--mute);font-size:calc(10px * var(--font-scale, .8));font-weight:750}
+.local-ad-toggle{display:grid;width:24px;height:22px;place-items:center;padding:0;border:0;border-radius:8px;background:var(--bg);color:var(--ink);font-size:16px;cursor:pointer}
+.local-ad-content{min-width:0}
+.local-ad-link{position:relative;display:block;height:50px;overflow:hidden;border-radius:10px;background:var(--bg);color:#fff;transition:opacity .18s ease}
+.local-ad-link.changing{opacity:.2}
+.local-ad-link img{display:block;width:100%;height:50px;object-fit:cover}
+.local-ad-caption{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:7px;min-height:22px;padding:3px 8px;background:linear-gradient(transparent,#111b);color:#fff;font-size:calc(10px * var(--font-scale, .8));text-shadow:0 1px 3px #000}
+.local-ad-caption b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.local-ad-caption small{margin-left:auto;white-space:nowrap}
+.local-ad-sponsored{flex:none;padding:2px 5px;border-radius:5px;background:#ffffffdf;color:#252235;font-size:9px;font-weight:800;text-shadow:none}
+.local-ad-error{margin:0;padding:10px;color:var(--mute);font-size:12px}
+.local-ad-owner{padding-top:12px;border-top:1px solid var(--line)}
+@media (prefers-reduced-motion:reduce){.local-ad-link{transition:none}.local-ad-link.changing{opacity:1}}
 .shopcard{box-shadow:var(--sh2);transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
 .shopcard:hover{transform:translateY(-3px) rotate(-.4deg);box-shadow:var(--sh3)}
 .shopcard:active{transform:scale(.99)}

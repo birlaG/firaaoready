@@ -8,8 +8,8 @@ from django.test import override_settings
 from django.utils import timezone
 from PIL import Image
 
-from .models import (CoinAccount, CoinProgram, CoinTransaction, CoinRedemption, CoinReward, CustomerProfile,
-                    ShopOffer, TaskProgress, PurchaseEntry)
+from .models import (Business, CoinAccount, CoinProgram, CoinTransaction, CoinRedemption, CoinReward,
+                    CustomerProfile, ShopOffer, Subscription, TaskProgress, PurchaseEntry, User)
 from .tests_growth import GrowthBase
 
 
@@ -255,3 +255,68 @@ class OfferAndBrandTests(GrowthBase):
         self.assertIsNone(d["coins"])
         CoinProgram.objects.create(business=self.biz, enabled=True, welcome_bonus=10)
         self.assertEqual(self.client.get(f"/api/b/{self.code}/").data["coins"]["welcome_bonus"], 10)
+
+
+class ShopAdvertisingBannerTests(GrowthBase):
+    def setUp(self):
+        super().setUp()
+        self.media_dir = tempfile.TemporaryDirectory()
+        media_settings = override_settings(MEDIA_ROOT=self.media_dir.name)
+        media_settings.enable()
+        self.addCleanup(media_settings.disable)
+        self.addCleanup(self.media_dir.cleanup)
+
+    def _banner(self):
+        content = BytesIO()
+        Image.new("RGB", (120, 20), "purple").save(content, format="PNG")
+        return SimpleUploadedFile("shop-banner.png", content.getvalue(), content_type="image/png")
+
+    def _live_shop(self, mobile, name, lat, lng, trial_days=10, is_demo=False):
+        owner = User.objects.create_user(mobile, "secret1", role="owner")
+        biz = Business.objects.create(owner=owner, name=name, lat=lat, lng=lng, is_demo=is_demo)
+        biz.banner_image.save("banner.png", self._banner(), save=True)
+        Subscription.objects.create(owner=owner, trial_ends=timezone.now() + timedelta(days=trial_days))
+        return biz
+
+    def test_owner_can_upload_remove_and_serve_banner_publicly(self):
+        Subscription.objects.create(owner=self.biz.owner, trial_ends=timezone.now() + timedelta(days=10))
+        self.as_owner()
+        uploaded = self.client.patch(
+            f"/api/b/{self.code}/settings/",
+            {"banner_image": self._banner()},
+            format="multipart",
+        )
+        self.assertEqual(uploaded.status_code, 200, uploaded.data)
+        self.assertTrue(uploaded.data["banner_image_url"])
+
+        self.client.credentials()
+        ads = self.client.get("/api/shops/ads/")
+        self.assertEqual(ads.status_code, 200, ads.data)
+        self.assertEqual([shop["shop_code"] for shop in ads.data["shops"]], [self.code])
+
+        self.as_owner()
+        removed = self.client.patch(
+            f"/api/b/{self.code}/settings/",
+            {"remove_banner_image": "true"},
+            format="multipart",
+        )
+        self.assertEqual(removed.status_code, 200, removed.data)
+        self.assertEqual(removed.data["banner_image_url"], "")
+
+    def test_ads_sort_by_distance_and_exclude_expired_or_demo_shops(self):
+        self.biz.lat, self.biz.lng = 12.0, 77.0
+        self.biz.banner_image.save("banner.png", self._banner(), save=True)
+        Subscription.objects.create(owner=self.biz.owner, trial_ends=timezone.now() + timedelta(days=10))
+        nearest = self._live_shop("9100000091", "Nearest Shop", 12.01, 77.0)
+        self._live_shop("9100000092", "Demo Shop", 12.001, 77.0, is_demo=True)
+        expired = self._live_shop("9100000093", "Expired Shop", 12.002, 77.0, trial_days=-1)
+
+        response = self.client.get("/api/shops/ads/?lat=12&lng=77")
+        self.assertEqual(response.status_code, 200, response.data)
+        codes = [shop["shop_code"] for shop in response.data["shops"]]
+        self.assertEqual(codes, [self.code, nearest.shop_code])
+        self.assertNotIn(expired.shop_code, codes)
+
+    def test_ads_require_a_valid_coordinate_pair(self):
+        self.assertEqual(self.client.get("/api/shops/ads/?lat=12").status_code, 400)
+        self.assertEqual(self.client.get("/api/shops/ads/?lat=91&lng=77").status_code, 400)

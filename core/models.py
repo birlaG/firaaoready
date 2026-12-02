@@ -33,6 +33,11 @@ def _offer_image_path(instance, filename):
     return f"offers/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
 
 
+def _banner_image_path(instance, filename):
+    import os, uuid
+    return f"banners/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
+
+
 class User(AbstractUser):  # username == mobile number
     ROLES = [("owner", "owner"), ("staff", "staff"), ("customer", "customer"), ("vendor", "vendor")]
     role = models.CharField(max_length=10, choices=ROLES, default="customer")
@@ -61,6 +66,7 @@ class Business(models.Model):
     # --- v2: branding (public shop page) ---
     brand_color = models.CharField(max_length=7, default="#5e35b1", blank=True)
     logo = models.ImageField(upload_to="logos/", blank=True)
+    banner_image = models.ImageField(upload_to=_banner_image_path, blank=True)
     about = models.TextField(blank=True, max_length=600)
     phone = models.CharField(max_length=20, blank=True)
     whatsapp = models.CharField(max_length=20, blank=True)

@@ -107,5 +107,14 @@ Object.assign(window.FX_HI = window.FX_HI || {}, {
 "Visits need shop approval or a rotating counter code. Daily limits and location checks help prevent misuse.": "विज़िट के लिए दुकान की मंज़ूरी या बदलता काउंटर कोड ज़रूरी है। दैनिक सीमा और लोकेशन जाँच दुरुपयोग रोकने में मदद करते हैं।",
 "Yes. Switch between English and हिन्दी any time.": "हाँ। कभी भी अंग्रेज़ी और हिन्दी के बीच बदलें।",
 "No hardware or app needed.": "हार्डवेयर या ऐप की ज़रूरत नहीं।",
-"Simple tools for shops, salons and studios.": "दुकानों, सैलून और स्टूडियो के लिए आसान टूल।"
+"Simple tools for shops, salons and studios.": "दुकानों, सैलून और स्टूडियो के लिए आसान टूल।",
+"Nearby shops": "आस-पास की दुकानें", "Sponsored": "प्रायोजित",
+"Visit {shop}": "{shop} पर जाएँ", "Hide shop ads": "दुकान के विज्ञापन छिपाएँ",
+"Show shop ads": "दुकान के विज्ञापन दिखाएँ", "Shop ads are unavailable right now.": "दुकानों के विज्ञापन अभी उपलब्ध नहीं हैं।",
+"Customer-home advertising banner": "ग्राहक होम विज्ञापन बैनर",
+"Recommended size: 1200 × 200 px. Use a wide image; it appears about 50 px high and is cropped to fit. Maximum file size: 2 MB.": "सुझाया गया आकार: 1200 × 200 px। चौड़ी इमेज इस्तेमाल करें; यह लगभग 50 px ऊँची दिखेगी और फिट करने के लिए काटी जाएगी। अधिकतम फ़ाइल आकार: 2 MB।",
+"Current advertising banner": "मौजूदा विज्ञापन बैनर", "Remove banner": "बैनर हटाएँ",
+"Choose a banner image first.": "पहले बैनर इमेज चुनें।",
+"Advertising banner saved.": "विज्ञापन बैनर सेव हो गया।", "Save advertising banner": "विज्ञापन बैनर सेव करें",
+"Banner image": "बैनर इमेज"
 });

@@ -628,6 +628,30 @@
       x_url: inp({ type: 'url', value: b.x_url, ph: 'https://x.com/yourshop' }),
       brand_color: h('input', { type: 'color', value: b.brand_color || '#5e35b1' }), language: sel([['en', 'English'], ['hi', 'हिन्दी']], b.language) };
     const logo = h('input', { type: 'file', accept: 'image/*' });
+    const bannerImage = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
+    const bannerPreview = h('img', {
+      src: b.banner_image_url || '',
+      alt: t('Current advertising banner'),
+      hidden: !b.banner_image_url,
+      style: 'display:block;width:min(100%,360px);height:50px;object-fit:cover;border-radius:10px'
+    });
+    let removeBanner = false;
+    const removeBannerButton = h('button.btn.ghost.sm', {
+      type: 'button',
+      hidden: !b.banner_image_url,
+      onclick: () => { removeBanner = true; bannerImage.value = ''; bannerPreview.hidden = true; removeBannerButton.hidden = true; }
+    }, t('Remove banner'));
+    const saveBanner = e => busy(e.target, async () => {
+      const file = bannerImage.files[0];
+      if (!file && !removeBanner) throw new Error(t('Choose a banner image first.'));
+      const body = new FormData();
+      if (file) body.append('banner_image', file);
+      else body.append('remove_banner_image', 'true');
+      await api('b/' + code() + '/settings/', 'PATCH', body);
+      await FX.reloadShops();
+      toast(t('Advertising banner saved.'));
+      FX.render(true);
+    });
     const rules = { approval_mode: sel([['manual', 'I approve each purchase'], ['auto', 'Approve automatically']], b.approval_mode), cooldown_minutes: inp({ type: 'number', min: '0', value: b.cooldown_minutes }), daily_cap: inp({ type: 'number', min: '1', value: b.daily_cap }), max_distance_m: inp({ type: 'number', min: '0', value: b.max_distance_m || 0 }), require_bill_photo: h('input', { type: 'checkbox', checked: b.require_bill_photo }) };
     const hasLocation = b.lat != null && b.lng != null;
     const locationStatus = h('p.small.muted', hasLocation
@@ -663,7 +687,11 @@
           h('div.g2', field('Instagram profile URL', f.instagram_url), field('Facebook profile URL', f.facebook_url)),
           h('div.g2', field('YouTube profile URL', f.youtube_url), field('TikTok profile URL', f.tiktok_url)),
           field('X profile URL', f.x_url)),
-        h('div.g2', field('Brand colour', f.brand_color), field('Logo', logo)), h('button.btn', { style: 'justify-self:start', onclick: save(f, { logo }) }, t('Save shop page'))),
+        h('div.g2', field('Brand colour', f.brand_color), field('Logo', logo)), h('button.btn', { style: 'justify-self:start', onclick: save(f, { logo }) }, t('Save shop page')),
+        h('div.stack.s.local-ad-owner', h('h3', t('Customer-home advertising banner')),
+          h('p.small.muted', t('Recommended size: 1200 × 200 px. Use a wide image; it appears about 50 px high and is cropped to fit. Maximum file size: 2 MB.')),
+          bannerPreview, field('Banner image', bannerImage), h('div.row.wrap', removeBannerButton,
+            h('button.btn.sm', { onclick: saveBanner }, t('Save advertising banner'))))),
       h('div.card.stack', h('h3', t('Purchase rules')), field('Approval', rules.approval_mode), h('div.g2', field('Minutes between purchases', rules.cooldown_minutes), field('Purchases per day', rules.daily_cap)),
         h('label.check', rules.require_bill_photo, h('span', t('Ask customers for a bill photo'))), field('Shop radius (metres, 0 = off)', rules.max_distance_m, 'Purchases from farther away are flagged for your review.'),
         h('button.btn', { style: 'justify-self:start', onclick: save(rules) }, t('Save rules'))),
