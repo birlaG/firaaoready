@@ -8,7 +8,7 @@ ID: `in.offlet.app`.
 
 The **Build Android APK** GitHub Actions workflow builds the app when Android
 files change on `firaao-deploy`, or when started manually from the Actions tab.
-Download the `offlet-android-debug` artifact for a test install. A debug APK is
+Download the `offlet-android-apk` artifact for a test install. A debug APK is
 signed with a temporary CI key and is not suitable for distributing updates.
 
 For a persistent, signed release APK, create and securely back up a release

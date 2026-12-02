@@ -60,6 +60,6 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: offlet-android-${{ env.APK_VARIANT }}
-          path: android/app/build/outputs/apk/${{ env.APK_VARIANT }}/app-${{ env.APK_VARIANT }}.apk
+          name: offlet-android-apk
+          path: android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
