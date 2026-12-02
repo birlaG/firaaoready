@@ -420,11 +420,11 @@ body{background:radial-gradient(1200px 420px at 50% -120px,#dff1ec 0%,transparen
 .local-ad-content{min-width:0}
 .local-ad-link{position:relative;display:block;height:50px;overflow:hidden;border-radius:10px;background:var(--bg);color:#fff;transition:opacity .18s ease}
 .local-ad-link.changing{opacity:.2}
-.local-ad-link img{display:block;width:100%;height:50px;object-fit:cover}
-.local-ad-caption{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:7px;min-height:22px;padding:3px 8px;background:linear-gradient(transparent,#111b);color:#fff;font-size:calc(10px * var(--font-scale, .8));text-shadow:0 1px 3px #000}
+.local-ad-link img{display:block;width:100%;height:50px;object-fit:cover;object-position:center}
+.local-ad-caption{position:absolute;inset:auto 0 0;display:flex;align-items:center;gap:7px;min-height:22px;padding:3px 8px;background:linear-gradient(transparent,rgba(0,0,0,.32));color:#fff;font-size:calc(10px * var(--font-scale, .8));text-shadow:0 1px 3px #000}
 .local-ad-caption b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .local-ad-caption small{margin-left:auto;white-space:nowrap}
-.local-ad-sponsored{flex:none;padding:2px 5px;border-radius:5px;background:#ffffffdf;color:#252235;font-size:9px;font-weight:800;text-shadow:none}
+.local-ad-sponsored{flex:none;padding:2px 5px;border:1px solid #ffffff70;border-radius:5px;background:#ffffff30;color:#fff;font-size:9px;font-weight:800;text-shadow:0 1px 3px #000;backdrop-filter:blur(3px)}
 .local-ad-error{margin:0;padding:10px;color:var(--mute);font-size:12px}
 .local-ad-owner{padding-top:12px;border-top:1px solid var(--line)}
 @media (prefers-reduced-motion:reduce){.local-ad-link{transition:none}.local-ad-link.changing{opacity:1}}

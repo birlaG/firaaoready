@@ -689,7 +689,7 @@
           field('X profile URL', f.x_url)),
         h('div.g2', field('Brand colour', f.brand_color), field('Logo', logo)), h('button.btn', { style: 'justify-self:start', onclick: save(f, { logo }) }, t('Save shop page')),
         h('div.stack.s.local-ad-owner', h('h3', t('Customer-home advertising banner')),
-          h('p.small.muted', t('Recommended size: 1200 × 200 px. Use a wide image; it appears about 50 px high and is cropped to fit. Maximum file size: 2 MB.')),
+          h('p.small.muted', t('Recommended size: 1200 × 200 px. The banner is center-cropped to 50 px high; keep important text and logos near the center. Labels on the banner are translucent. Maximum file size: 2 MB.')),
           bannerPreview, field('Banner image', bannerImage), h('div.row.wrap', removeBannerButton,
             h('button.btn.sm', { onclick: saveBanner }, t('Save advertising banner'))))),
       h('div.card.stack', h('h3', t('Purchase rules')), field('Approval', rules.approval_mode), h('div.g2', field('Minutes between purchases', rules.cooldown_minutes), field('Purchases per day', rules.daily_cap)),
