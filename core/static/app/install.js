@@ -1,5 +1,6 @@
 (function () {
   const mobile = window.matchMedia("(max-width: 860px)");
+  const android = /Android/i.test(navigator.userAgent);
   const promptDateKey = "offlet-install-prompt-date";
   const installedKey = "offlet-installed";
   const oldPromptDateKey = "firaao-install-prompt-date";
@@ -64,7 +65,7 @@
   const help = banner.querySelector(".install-prompt-help");
   const updateVisibility = () => {
     const date = localDate();
-    const shouldShow = mobile.matches && !installed() && !dismissed && migratePreference(promptDateKey, oldPromptDateKey) !== date;
+    const shouldShow = !android && mobile.matches && !installed() && !dismissed && migratePreference(promptDateKey, oldPromptDateKey) !== date;
     banner.hidden = !shouldShow;
     if (shouldShow) savePreference(promptDateKey, date);
   };
@@ -114,7 +115,7 @@
   });
 
   window.addEventListener("beforeinstallprompt", event => {
-    if (!mobile.matches || installed()) return;
+    if (android || !mobile.matches || installed()) return;
     event.preventDefault();
     deferredPrompt = event;
   });

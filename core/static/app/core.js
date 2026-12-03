@@ -588,6 +588,8 @@
     { id: 'extra-large', scale: 1.2, label: 'Extra large' }
   ];
   const DESIGN_IDS = ['minimal', 'aurora', 'brutal', 'midnight', 'organic'];
+  const isAndroid = /Android/i.test(navigator.userAgent);
+  FX.androidApkUrl = 'https://github.com/drbirla2904/looprewards/releases/latest/download/OFFLet.apk';
   FX.designIcon = design => '/icon.svg?design=' + encodeURIComponent(design || document.documentElement.dataset.design || 'minimal');
   FX.brandColor = () => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim() || '#5e35b1';
   FX.applyDesign = design => {
@@ -991,7 +993,14 @@
         field(mode === 'login' ? 'Username or mobile number' : 'Mobile number', mobile), field('Password', pw),
         mode === 'register' ? h('label.check', agree, h('span', t('I agree to the '), h('a', { href: '/terms/', target: '_blank' }, t('Terms')), ' ', t('and'), ' ', h('a', { href: '/privacy/', target: '_blank' }, t('Privacy Policy')))) : null,
         err, go,
-        mode === 'login' ? h('button.btn.ghost', { type: 'button', onclick: forgot }, t('Forgot password')) : null);
+        mode === 'login' ? h('button.btn.ghost', { type: 'button', onclick: forgot }, t('Forgot password')) : null,
+        mode === 'login' && isAndroid ? [
+          h('a.btn.gold.lg.block.android-apk-download', {
+            href: FX.androidApkUrl,
+            'aria-label': t('Download the OFFLet Android app')
+          }, t('Download Android app')),
+          h('small.muted.android-apk-hint', t('After downloading, open the APK and confirm installation.'))
+        ] : null);
       const content = [h('h2', t(mode === 'login' ? 'Welcome back' : 'Create your account')),
         h('div.seg', { role: 'tablist' }, ['login', 'register'].map(m => h('button', { type: 'button', role: 'tab', 'aria-selected': String(m === mode), onclick: () => { mode = m; draw(); } }, t(m === 'login' ? 'Log in' : 'Register')))), form];
       if (o.afterForm) content.push(o.afterForm);

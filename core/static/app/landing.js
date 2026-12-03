@@ -39,15 +39,8 @@
   FX.landing = async function () {
     let plans = null;
     try { plans = await api('plans/'); } catch (e) { /* pricing section is simply hidden */ }
-    const installButton = h('button.btn.gold.lg.install-landing', {
-      type: 'button',
-      'aria-label': t('Install OFFLet'),
-      onclick: () => FX.installApp()
-    }, h('span.install-landing-icon', { 'aria-hidden': 'true' }, '↓'), t('Install OFFLet'));
-    const hero = FX.authScreen({ afterForm: installButton });
+    const hero = FX.authScreen();
     hero.id = 'start';
-    if (typeof FX.isAppInstalled === 'function' && FX.isAppInstalled()) installButton.hidden = true;
-    window.addEventListener('appinstalled', () => { installButton.hidden = true; }, { once: true });
     const toStart = () => { document.getElementById('start').scrollIntoView({ behavior: 'smooth' }); };
     const jump = id => e => { e.preventDefault(); const el = document.getElementById(id); if (el) el.scrollIntoView({ behavior: 'smooth' }); };
     const grid = h('div.feat');
