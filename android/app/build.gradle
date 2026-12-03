@@ -37,6 +37,8 @@ android {
             minifyEnabled false
             if (signingConfigured) {
                 signingConfig signingConfigs.release
+            } else {
+                signingConfig signingConfigs.debug
             }
         }
     }
