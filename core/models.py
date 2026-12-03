@@ -192,7 +192,7 @@ class PurchaseEntry(models.Model):
     task = models.ForeignKey(Task, null=True, blank=True, on_delete=models.CASCADE)
     value = models.DecimalField(max_digits=10, decimal_places=2, default=1)  # qty or amount
     status = models.CharField(max_length=10, default="pending")  # pending/approved/rejected/reversed
-    bill_photo = models.ImageField(upload_to=_bill_path, blank=True)
+    bill_photo = models.ImageField(upload_to=_bill_path, storage=PrivateMediaStorage(), blank=True)
     bill_fingerprint = models.CharField(max_length=64, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     reviewed_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL)

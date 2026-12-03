@@ -1,15 +1,17 @@
 """v2.5: coin bonuses (welcome / visit / refer-and-earn), coin ledger + cancel, offer titles/end dates, brand payload."""
 from io import BytesIO
 import tempfile
+import uuid
 from datetime import timedelta
 
+from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from PIL import Image
 
 from .models import (Business, CoinAccount, CoinProgram, CoinTransaction, CoinRedemption, CoinReward,
-                    CustomerProfile, ShopOffer, Subscription, TaskProgress, PurchaseEntry, User)
+                    CustomerProfile, ShopOffer, StaffMember, Subscription, TaskProgress, PurchaseEntry, User)
 from .tests_growth import GrowthBase
 
 
@@ -125,6 +127,48 @@ class CoinPurchaseCollectionTests(GrowthBase):
             "amount": amount, "bill_photo": self.bill(),
         }, format="multipart")
 
+    def test_bill_photo_is_private_and_available_only_to_customer_or_shop_staff(self):
+        customer = self.customer("9100000035")
+        profile = CustomerProfile.objects.get(user__username="9100000035", business=self.biz)
+        entry = PurchaseEntry.objects.create(profile=profile, bill_photo=self.bill())
+        self.addCleanup(entry.bill_photo.storage.delete, entry.bill_photo.name)
+        url = f"/api/entries/{entry.pk}/bill/"
+
+        self.client.credentials(HTTP_AUTHORIZATION=customer)
+        customer_response = self.client.get(url)
+        self.assertEqual(customer_response.status_code, 200)
+        self.assertEqual(customer_response["Cache-Control"], "private, no-store")
+        self.assertTrue(b"".join(customer_response.streaming_content).startswith(b"\x89PNG"))
+
+        other_customer = self.customer("9100000036")
+        self.client.credentials(HTTP_AUTHORIZATION=other_customer)
+        self.assertEqual(self.client.get(url).status_code, 403)
+
+        self.as_owner()
+        owner_response = self.client.get(url)
+        self.assertEqual(owner_response.status_code, 200)
+        self.assertTrue(b"".join(owner_response.streaming_content).startswith(b"\x89PNG"))
+
+        staff = User.objects.create_user("9100000038", "secret1", role="staff")
+        StaffMember.objects.create(user=staff, business=self.biz)
+        self.client.force_authenticate(user=staff)
+        staff_response = self.client.get(url)
+        self.assertEqual(staff_response.status_code, 200)
+        self.assertTrue(b"".join(staff_response.streaming_content).startswith(b"\x89PNG"))
+
+    def test_legacy_public_bill_files_remain_available_via_authorized_endpoint(self):
+        customer = self.customer("9100000037")
+        profile = CustomerProfile.objects.get(user__username="9100000037", business=self.biz)
+        media = tempfile.TemporaryDirectory()
+        self.addCleanup(media.cleanup)
+        with override_settings(MEDIA_ROOT=media.name):
+            name = default_storage.save(f"bills/legacy-{uuid.uuid4().hex}.png", self.bill())
+            entry = PurchaseEntry.objects.create(profile=profile, bill_photo=name)
+            self.client.credentials(HTTP_AUTHORIZATION=customer)
+            response = self.client.get(f"/api/entries/{entry.pk}/bill/")
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(b"".join(response.streaming_content).startswith(b"\x89PNG"))
+
     def test_bill_purchase_is_reviewed_and_coins_are_credited_without_task_progress(self):
         customer = self.customer("9100000030")
         profile = CustomerProfile.objects.get(user__username="9100000030", business=self.biz)
@@ -133,10 +177,12 @@ class CoinPurchaseCollectionTests(GrowthBase):
         with override_settings(MEDIA_ROOT=media.name):
             submitted = self.submit(customer)
             self.assertEqual(submitted.status_code, 201, submitted.data)
+            entry = PurchaseEntry.objects.get(pk=submitted.data["id"])
+            self.addCleanup(entry.bill_photo.storage.delete, entry.bill_photo.name)
             self.assertIsNone(submitted.data["task"])
             self.assertEqual((submitted.data["task_type"], submitted.data["task_title"], submitted.data["status"]),
                              ("coin_only", "Coin purchase", "pending"))
-            self.assertTrue(submitted.data["bill_url"])
+            self.assertEqual(submitted.data["bill_url"], f"/api/entries/{entry.pk}/bill/")
             self.assertFalse(TaskProgress.objects.filter(profile=profile).exists())
             customer_shop = self.client.get(f"/api/me/shop/{self.code}/")
             self.assertTrue(customer_shop.data["entries"][0]["bill_url"])

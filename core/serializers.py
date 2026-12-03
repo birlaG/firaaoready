@@ -151,7 +151,7 @@ class EntrySerializer(serializers.ModelSerializer):
         return o.task.type if o.task_id else "coin_only"
 
     def get_bill_url(self, o):
-        return o.bill_photo.url if o.bill_photo else ""
+        return f"/api/entries/{o.pk}/bill/" if o.bill_photo else ""
 
     def get_customer_image_url(self, o):
         return o.profile.user.profile_image.url if o.profile.user.profile_image else ""

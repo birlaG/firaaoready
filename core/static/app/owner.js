@@ -191,18 +191,12 @@
     });
     const act = a => b => review(a, b);
     const showBill = () => {
-      let m;
+      let billDialog;
       const feedback = h('div.err', { role: 'alert' });
-      const previewStatus = h('p.small.muted', { role: 'status' }, t('Loading bill preview…'));
-      const image = h('img', {
-        onload: () => { image.hidden = false; previewStatus.hidden = true; },
-        onerror: () => { previewStatus.textContent = t('Could not load bill image.'); },
-        src: e.bill_url, alt: t('Customer purchase bill'), decoding: 'async', hidden: true,
-        style: 'display:block;width:auto;max-width:100%;max-height:52vh;margin:0 auto;object-fit:contain;border-radius:10px'
-      });
-      m = modal(t('Purchase bill'), h('div.stack', h('div.center', previewStatus, image), feedback, h('div.approval-actions',
-        h('button.btn.ghost', { onclick: b => review('reject', b, () => m.close(), feedback) }, t('Decline')),
-        h('button.btn', { onclick: b => review('approve', b, () => m.close(), feedback) }, t('Approve')))), { style: 'width:min(92vw,640px);max-height:85vh' });
+      billDialog = FX.showPrivateImage(e.bill_url, t('Purchase bill'), h('div.stack',
+        feedback, h('div.approval-actions',
+          h('button.btn.ghost', { onclick: b => review('reject', b, () => billDialog.close(), feedback) }, t('Decline')),
+          h('button.btn', { onclick: b => review('approve', b, () => billDialog.close(), feedback) }, t('Approve')))));
     };
     return h('div.approval-card.purchase-approval',
       FX.avatar(e.customer, e.customer_image_url),
@@ -372,7 +366,9 @@
         c.ratings.length ? h('div.stack.s', h('h4', t('Feedback')), c.ratings.map(r => h('div', FX.stars(r.rating), r.comment ? h('p.small', r.comment) : null))) : null,
         h('div.stack.s', h('h4', t('Recent activity')), c.entries.length ? c.entries.map(e => h('div.li',
           h('div.grow', h('b', e.task_title), h('div.small.muted', FX.fmtDT(e.created_at))),
-          e.bill_url ? h('a.btn.ghost.sm', { href: e.bill_url, target: '_blank', rel: 'noopener noreferrer' }, t('View bill')) : null,
+          e.bill_url ? h('button.btn.ghost.sm', {
+            type: 'button', onclick: () => FX.showPrivateImage(e.bill_url, t('Purchase bill'))
+          }, t('View bill')) : null,
           e.multiplier > 1 ? pill(e.multiplier + 'x', 'warn') : null, pill(t(e.status), e.status === 'approved' ? 'ok' : ''))) : h('p.muted', t('No activity yet'))));
     }).catch(e => body.replaceChildren(h('p.err', e.message)));
   }

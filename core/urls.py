@@ -20,6 +20,7 @@ urlpatterns = [
     path("b/<str:code>/counter-code/", v.counter_code),
     path("b/<str:code>/cqr.png", v.counter_qr),
     path("entries/", v.submit_entry),
+    path("entries/<int:pk>/bill/", v.bill_photo),
     path("owner/pending/", v.pending),
     path("entries/<int:pk>/review/", v.review),
     path("rewards/redeem/", v.redeem), path("rewards/lookup/", v.redeem_lookup), path("rewards/qr/<str:code>.png", v.reward_qr),

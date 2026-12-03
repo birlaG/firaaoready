@@ -1,12 +1,14 @@
 import io
 import math
+import mimetypes
 import segno
 from urllib.parse import urlencode
 from django.conf import settings
+from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
 from django.db.models import Avg, Count, Q
-from django.http import HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from rest_framework.authtoken.models import Token
 from rest_framework.decorators import api_view, authentication_classes, permission_classes, throttle_classes
@@ -17,7 +19,7 @@ from rest_framework.response import Response
 from . import services
 from . import blueprints
 from .models import (Vendor, Business, CustomerProfile, Feedback, Program, PurchaseEntry, Reward, Task, User,
-                     ShopOffer, ShopOfferItem, new_shop_code)
+                     ShopOffer, ShopOfferItem, can_manage, new_shop_code)
 from .notify import announce_shop_customers
 from .serializers import (BusinessSerializer, CoinPurchaseSubmitSerializer, EntrySerializer, ProgramSerializer,
                           ShopOfferSerializer)
@@ -354,6 +356,36 @@ def submit_coin_purchase(request, code):
 
 
 @api_view(["GET"])
+def bill_photo(request, pk):
+    entry = get_object_or_404(PurchaseEntry.objects.select_related("profile__business"), pk=pk)
+    profile = entry.profile
+    authorized_customer = request.user.role == "customer" and profile.user_id == request.user.pk
+    authorized_manager = request.user.role in ("owner", "staff") and can_manage(
+        request.user, profile.business
+    )
+    if not authorized_customer and not authorized_manager:
+        raise PermissionDenied("You cannot view this bill.")
+    if not entry.bill_photo:
+        raise Http404
+
+    storage = entry.bill_photo.storage
+    name = entry.bill_photo.name
+    if storage.exists(name):
+        bill = storage.open(name, "rb")
+    elif default_storage.exists(name):
+        bill = default_storage.open(name, "rb")
+    else:
+        raise Http404
+    response = FileResponse(
+        bill,
+        content_type=mimetypes.guess_type(name)[0] or "application/octet-stream",
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@api_view(["GET"])
 def pending(request):
     _mgr_only(request.user)
     qs = PurchaseEntry.objects.filter(status="pending").filter(
@@ -425,7 +457,7 @@ def my_shops(request):
                          "task_type": e.task.type if e.task_id else "coin_only",
                          "value": e.value, "status": e.status,
                          "created_at": e.created_at, "reviewed_at": e.reviewed_at,
-                         "bill_url": e.bill_photo.url if e.bill_photo else ""}
+                         "bill_url": f"/api/entries/{e.pk}/bill/" if e.bill_photo else ""}
                         for e in entries[:10]],
         })
     return Response(out)

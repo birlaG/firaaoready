@@ -245,6 +245,42 @@
     d.showModal();
     return { el: d, close };
   }
+  FX.showPrivateImage = function (url, title, footer) {
+    const status = h('p.small.muted', { role: 'status' }, t('Loading bill preview…'));
+    const image = h('img', {
+      alt: title, decoding: 'async', hidden: true,
+      style: 'display:block;width:auto;max-width:100%;max-height:70vh;margin:0 auto;object-fit:contain;border-radius:10px'
+    });
+    const dialog = modal(title, h('div.stack', h('div.center', status, image), footer || null),
+      { style: 'width:min(92vw,640px);max-height:85vh' });
+    let objectUrl = '';
+    dialog.el.addEventListener('close', () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    }, { once: true });
+    (async () => {
+      try {
+        const response = await fetch(url, {
+          headers: S.token ? { Authorization: 'Token ' + S.token } : {},
+          cache: 'no-store'
+        });
+        if (response.status === 401 && S.token) {
+          FX.signOut();
+          throw new Error(t('Please log in again.'));
+        }
+        if (!response.ok) throw new Error(t('Could not load bill image.'));
+        const blob = await response.blob();
+        if (!dialog.el.isConnected) return;
+        objectUrl = URL.createObjectURL(blob);
+        image.src = objectUrl;
+        image.hidden = false;
+        status.hidden = true;
+      } catch (error) {
+        status.className = 'small err';
+        status.textContent = error.message || t('Could not load bill image.');
+      }
+    })();
+    return dialog;
+  };
   function shopQRTarget(raw) {
     const value = String(raw || '').trim();
     let code, params = new URLSearchParams();

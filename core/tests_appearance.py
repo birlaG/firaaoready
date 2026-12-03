@@ -2,6 +2,7 @@ from rest_framework.test import APITestCase
 from django.test import override_settings
 
 from .models import AppAppearance, User
+from .pages import ASSET_VERSION
 
 
 class AppAppearanceTests(APITestCase):
@@ -50,7 +51,7 @@ class AppAppearanceTests(APITestCase):
         self.assertContains(shell, '<strong class="startup-title" aria-label="OFFLet">')
         self.assertContains(shell, '<span class="startup-off" aria-hidden="true">OFF</span>')
         self.assertContains(shell, '<span class="startup-let" aria-hidden="true">Let</span>')
-        self.assertContains(shell, 'src="/static/app/offlet-gift-box.svg?v=2.6.41"')
+        self.assertContains(shell, f'src="/static/app/offlet-gift-box.svg?v={ASSET_VERSION}"')
         self.assertEqual(shell.content.decode().count('class="startup-splash"'), 1)
         self.assertContains(shell, 'class="startup-badge startup-badge--coin"')
         self.assertContains(shell, 'class="startup-badge startup-badge--offer"')

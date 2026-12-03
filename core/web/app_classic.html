@@ -1262,7 +1262,17 @@ async function pend(){
    title.append(identity,value);card.appendChild(title);
    const detail=document.createElement('p');detail.className='approval-meta';detail.textContent=entry.task_title+' · Submitted '+new Date(entry.created_at).toLocaleString(L==='hi'?'hi-IN':undefined,{dateStyle:'medium',timeStyle:'short'});card.appendChild(detail);
    if(entry.far){const warning=document.createElement('p');warning.className='err';warning.textContent='Far from shop ('+entry.distance_m+' m). Review this purchase carefully.';card.appendChild(warning)}
-   if(entry.bill_url){const bill=document.createElement('a');bill.className='btn alt bill-link';bill.href=entry.bill_url;bill.target='_blank';bill.rel='noopener noreferrer';bill.textContent='View bill photo';card.appendChild(bill)}
+   if(entry.bill_url){const bill=document.createElement('button');bill.type='button';bill.className='btn alt bill-link';bill.textContent='View bill photo';bill.addEventListener('click',async()=>{
+    const dialog=document.createElement('dialog'),status=document.createElement('p'),image=document.createElement('img'),close=document.createElement('button');
+    status.setAttribute('role','status');status.textContent='Loading bill photo…';
+    image.alt='Customer purchase bill';image.hidden=true;image.style.cssText='display:block;max-width:90vw;max-height:70vh;object-fit:contain';
+    close.type='button';close.className='alt';close.textContent='Close';close.addEventListener('click',()=>dialog.close());
+    dialog.append(status,image,close);document.body.appendChild(dialog);dialog.showModal();
+    let objectUrl='';dialog.addEventListener('close',()=>{if(objectUrl)URL.revokeObjectURL(objectUrl);dialog.remove()},{once:true});
+    try{const response=await fetch(entry.bill_url,{headers:T?{Authorization:'Token '+T}:{},cache:'no-store'});if(!response.ok)throw new Error('Could not load bill photo.');
+     const blob=await response.blob();if(!dialog.isConnected)return;objectUrl=URL.createObjectURL(blob);image.src=objectUrl;image.hidden=false;status.hidden=true}
+    catch(error){status.textContent=error.message||'Could not load bill photo.'}
+   });card.appendChild(bill)}
    const actions=document.createElement('div');actions.className='row';
    const approve=document.createElement('button');approve.type='button';approve.textContent='Approve';
    const reject=document.createElement('button');reject.type='button';reject.className='no';reject.textContent='Reject';

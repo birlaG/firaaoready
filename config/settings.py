@@ -25,6 +25,8 @@ if not DEBUG:
         raise RuntimeError("Set a random SECRET_KEY of at least 50 characters in .env")
     if not _hosts or "*" in _hosts:
         raise RuntimeError("Set ALLOWED_HOSTS to your domain in .env")
+    if not env("POSTGRES_DB"):
+        raise RuntimeError("Set POSTGRES_DB to use PostgreSQL in production.")
 MIDDLEWARE = ["django.middleware.security.SecurityMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware", "django.middleware.common.CommonMiddleware",

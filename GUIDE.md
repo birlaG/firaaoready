@@ -163,7 +163,7 @@ cd /srv/offlet/offlet
 nano .env
 ```
 
-Set `DOMAIN=offlet.in`, `ALLOWED_HOSTS=offlet.in,www.offlet.in`, `BASE_URL=https://offlet.in`, `CSRF_TRUSTED_ORIGINS=https://offlet.in,https://www.offlet.in`, `MEDIA_ROOT=/srv/offlet/offlet/media`, and both `POSTGRES_DB` and `POSTGRES_USER` to `offlet`. Ensure `offlet.in` mailboxes used by support and grievance contacts actually exist before publishing them.
+Set `DOMAIN=offlet.in`, `ALLOWED_HOSTS=offlet.in,www.offlet.in`, `BASE_URL=https://offlet.in`, `CSRF_TRUSTED_ORIGINS=https://offlet.in,https://www.offlet.in`, `MEDIA_ROOT=/srv/offlet/offlet/media`, and both `POSTGRES_DB` and `POSTGRES_USER` to `offlet`. Keep private uploads in the configured private-media directory outside the Nginx-served media directory and include them in backups. Ensure `offlet.in` mailboxes used by support and grievance contacts actually exist before publishing them.
 
 With the old app stopped, rename the PostgreSQL database and login role, then the service account and its primary group. These preserve the existing database contents and Unix IDs; they do not create a fresh database:
 

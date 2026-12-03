@@ -204,6 +204,12 @@ def verify(request):
         raise ValidationError("This payment order is no longer payable.")
     if Payment.objects.filter(payment_id=payment_id).exclude(pk=payment.pk).exists():
         raise ValidationError("This payment has already been applied.")
+    gateway_payment = _rzp_get("payments/" + urllib.parse.quote(payment_id, safe=""))
+    if (gateway_payment.get("status") != "captured"
+            or gateway_payment.get("order_id") != order_id
+            or gateway_payment.get("amount") != payment.amount
+            or gateway_payment.get("currency") != "INR"):
+        raise ValidationError("Payment is not captured or does not match this order.")
     mark_paid(payment.pk, payment_id)
     return Response({"detail": "Payment confirmed.", "status": "paid"})
 
@@ -416,6 +422,19 @@ def _rzp_post(path, body):
     auth = base64.b64encode(f"{settings.RAZORPAY_KEY_ID}:{settings.RAZORPAY_KEY_SECRET}".encode()).decode()
     req = urllib.request.Request("https://api.razorpay.com/v1/" + path, data=json.dumps(body).encode(),
         headers={"Content-Type": "application/json", "Authorization": "Basic " + auth})
+    try:
+        return json.load(urllib.request.urlopen(req, timeout=15))
+    except Exception as exc:  # network error, 4xx/5xx from Razorpay: never leak a 500 to the owner
+        log.exception("razorpay %s failed", path)
+        raise ValidationError("The payment service could not be reached. Please try again in a minute.") from exc
+
+
+def _rzp_get(path):
+    auth = base64.b64encode(f"{settings.RAZORPAY_KEY_ID}:{settings.RAZORPAY_KEY_SECRET}".encode()).decode()
+    req = urllib.request.Request(
+        "https://api.razorpay.com/v1/" + path,
+        headers={"Authorization": "Basic " + auth},
+    )
     try:
         return json.load(urllib.request.urlopen(req, timeout=15))
     except Exception as exc:  # network error, 4xx/5xx from Razorpay: never leak a 500 to the owner

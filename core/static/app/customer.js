@@ -163,7 +163,7 @@
       link.setAttribute('aria-label', t('Visit {shop}', { shop: ad.name }));
       link.replaceChildren(
         h('img', { src: ad.banner_image_url, alt: ad.name }),
-        h('span.local-ad-caption', h('span.local-ad-sponsored', t('Sponsored')), h('b', ad.name),
+        h('span.local-ad-caption', h('span.local-ad-sponsored', t('Sponsored')),
           ad.distance_km != null ? h('small', ad.distance_km < 1 ? '< 1 km' : ad.distance_km + ' km') : null)
       );
       link.hidden = false;
@@ -859,7 +859,9 @@
   }
   function historyTab(biz, me) {
     return h('div.card', me.entries.length ? me.entries.map(e => h('div.li', h('div.grow', h('b', e.task_title), h('div.small.muted', FX.fmtDT(e.created_at))),
-      e.bill_url ? h('a.btn.ghost.sm', { href: e.bill_url, target: '_blank', rel: 'noopener noreferrer' }, t('View bill')) : null,
+      e.bill_url ? h('button.btn.ghost.sm', {
+        type: 'button', onclick: () => FX.showPrivateImage(e.bill_url, t('Purchase bill'))
+      }, t('View bill')) : null,
       e.multiplier > 1 ? pill(e.multiplier + 'x', 'warn') : null,
       e.status === 'approved' && !e.rated ? h('button.btn.ghost.sm', { onclick: () => rateModal({ entry: e.id }) }, '★ ' + t('Rate')) : null,
       pill(t(e.status === 'approved' ? 'Approved' : e.status === 'pending' ? 'Waiting' : e.status === 'rejected' ? 'Declined' : 'Reversed'), e.status === 'approved' ? 'ok' : e.status === 'pending' ? 'warn' : 'bad'))) : empty('No activity yet'));

@@ -451,10 +451,23 @@ class BillingTest(APITestCase):
             }, format="json")
             self.assertEqual(invalid.status_code, 400)
             self.assertEqual(get_sub(owner).state, "trial")
-            verified = self.client.post("/api/billing/verify/", {
-                "razorpay_order_id": "order_test_123", "razorpay_payment_id": payment_id,
-                "razorpay_signature": signature,
-            }, format="json")
+            with patch("core.billing._rzp_get", return_value={
+                "status": "authorized", "order_id": "order_test_123", "amount": 9900, "currency": "INR",
+            }):
+                not_captured = self.client.post("/api/billing/verify/", {
+                    "razorpay_order_id": "order_test_123", "razorpay_payment_id": payment_id,
+                    "razorpay_signature": signature,
+                }, format="json")
+            self.assertEqual(not_captured.status_code, 400)
+            self.assertEqual(get_sub(owner).state, "trial")
+            with patch("core.billing._rzp_get", return_value={
+                "status": "captured", "order_id": "order_test_123", "amount": 9900, "currency": "INR",
+            }) as gateway_payment:
+                verified = self.client.post("/api/billing/verify/", {
+                    "razorpay_order_id": "order_test_123", "razorpay_payment_id": payment_id,
+                    "razorpay_signature": signature,
+                }, format="json")
+            gateway_payment.assert_called_once_with("payments/pay_test_123")
 
         self.assertEqual(verified.status_code, 200)
         self.assertEqual(get_sub(owner).state, "active")

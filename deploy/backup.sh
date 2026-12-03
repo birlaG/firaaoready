@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 cd "$(dirname "$0")/.."
+umask 077
 
 set -a
 # .env is a trusted, owner-controlled deployment file.
@@ -16,6 +17,7 @@ BACKUP_DIR="${BACKUP_DIR:-$PWD/backups}"
 REMOTE="${RCLONE_REMOTE:-}"
 STAMP="$(date +%F-%H%M%S)"
 mkdir -p "$BACKUP_DIR"
+chmod 700 "$BACKUP_DIR"
 
 export PGPASSWORD="$POSTGRES_PASSWORD"
 pg_dump -h "${POSTGRES_HOST:-127.0.0.1}" -p "${POSTGRES_PORT:-5432}" \

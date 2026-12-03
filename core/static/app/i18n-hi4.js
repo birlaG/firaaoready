@@ -112,7 +112,7 @@ Object.assign(window.FX_HI = window.FX_HI || {}, {
 "Visit {shop}": "{shop} पर जाएँ", "Hide shop ads": "दुकान के विज्ञापन छिपाएँ",
 "Show shop ads": "दुकान के विज्ञापन दिखाएँ", "Shop ads are unavailable right now.": "दुकानों के विज्ञापन अभी उपलब्ध नहीं हैं।",
 "Customer-home advertising banner": "ग्राहक होम विज्ञापन बैनर",
-"Recommended size: 1200 × 200 px. The banner is center-cropped to 50 px high; keep important text and logos near the center. Labels on the banner are translucent. Maximum file size: 2 MB.": "सुझाया गया आकार: 1200 × 200 px। बैनर बीच से काटकर 50 px ऊँचा दिखेगा; ज़रूरी टेक्स्ट और लोगो बीच में रखें। बैनर के लेबल पारदर्शी हैं। अधिकतम फ़ाइल आकार: 2 MB।",
+"Recommended banner size: 1000 × 200 px (5:1). The banner is center-cropped to 50 px high. Maximum file size: 2 MB.": "सुझाया गया बैनर आकार: 1000 × 200 px (5:1)। बैनर बीच से काटकर 50 px ऊँचा दिखेगा। अधिकतम फ़ाइल आकार: 2 MB।",
 "Current advertising banner": "मौजूदा विज्ञापन बैनर", "Remove banner": "बैनर हटाएँ",
 "Choose a banner image first.": "पहले बैनर इमेज चुनें।",
 "Advertising banner saved.": "विज्ञापन बैनर सेव हो गया।", "Save advertising banner": "विज्ञापन बैनर सेव करें",
