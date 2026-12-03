@@ -13,7 +13,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -58,8 +58,30 @@ jobs:
           else
             echo "This is a debug-signed APK for testing. Its signing key is not persistent between workflow runs and must not be used for updates." >> "$GITHUB_STEP_SUMMARY"
           fi
+      - name: Prepare direct APK download
+        run: |
+          mkdir -p android/dist
+          if [ "$APK_VARIANT" = "release" ]; then
+            cp android/app/build/outputs/apk/release/app-release.apk android/dist/OFFLet.apk
+          else
+            cp android/app/build/outputs/apk/debug/app-debug.apk android/dist/OFFLet.apk
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: offlet-android-apk
           path: android/app/build/outputs/apk/**/*.apk
           if-no-files-found: error
+      - name: Publish direct APK download
+        if: github.event_name == 'push' && github.ref == 'refs/heads/firaao-deploy'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          target_commitish: ${{ github.sha }}
+          name: OFFLet for Android
+          body: |
+            Download `OFFLet.apk` below and open it on your Android device to install.
+            Android will ask you to confirm installation. Release builds require
+            the configured signing key; debug builds are for testing only.
+          files: android/dist/OFFLet.apk
+          overwrite_files: true
+          make_latest: true

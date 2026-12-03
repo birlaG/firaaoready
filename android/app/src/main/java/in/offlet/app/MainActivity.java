@@ -8,6 +8,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.widget.Toast;
 
+import java.util.Collections;
+
 import androidx.browser.customtabs.CustomTabColorSchemeParams;
 import androidx.browser.customtabs.CustomTabsCallback;
 import androidx.browser.customtabs.CustomTabsClient;
@@ -19,9 +21,11 @@ import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
 public final class MainActivity extends Activity {
     private static final Uri START_URL = Uri.parse("https://offlet.in/app/");
     private static final int BRAND_COLOR = Color.rgb(94, 53, 177);
+    private static final String CHROME_PACKAGE = "com.android.chrome";
 
     private boolean serviceBound;
     private boolean launchStarted;
+    private String browserPackage;
 
     private final CustomTabsServiceConnection serviceConnection = new CustomTabsServiceConnection() {
         @Override
@@ -57,7 +61,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        String browserPackage = CustomTabsClient.getPackageName(this, null);
+        browserPackage = CustomTabsClient.getPackageName(this, Collections.singletonList(CHROME_PACKAGE));
+        if (browserPackage == null) {
+            browserPackage = CustomTabsClient.getPackageName(this, null);
+        }
         if (browserPackage == null) {
             openBrowserFallback();
             return;
@@ -75,11 +82,14 @@ public final class MainActivity extends Activity {
         }
         launchStarted = true;
         try {
-            new CustomTabsIntent.Builder()
+            CustomTabsIntent customTabsIntent = new CustomTabsIntent.Builder()
                     .setShowTitle(true)
                     .setToolbarColor(BRAND_COLOR)
-                    .build()
-                    .launchUrl(this, START_URL);
+                    .build();
+            if (browserPackage != null) {
+                customTabsIntent.intent.setPackage(browserPackage);
+            }
+            customTabsIntent.launchUrl(this, START_URL);
             finish();
         } catch (ActivityNotFoundException exception) {
             try {

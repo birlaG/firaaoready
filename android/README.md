@@ -13,13 +13,22 @@ will open the site with browser UI.
 
 The **Build Android APK** GitHub Actions workflow builds the app when Android
 files change on `firaao-deploy`, or when started manually from the Actions tab.
-Download the `offlet-android-apk` artifact for a test install. A debug APK is
-signed with a temporary CI key. Release builds without a configured release
-keystore are also signed with Android's debug key, so they can be installed
-for testing rather than failing as unsigned APKs. Neither APK is suitable for
-distributing updates. To install a new CI/debug-key build over an older APK,
-uninstall the older APK first; Android rejects upgrades signed with a different
-key.
+For a direct download, use the `OFFLet.apk` file on the
+[latest Android release](https://github.com/drbirla2904/looprewards/releases/latest).
+After downloading it on the phone, tap the APK and confirm Android's install
+prompt. Android requires this confirmation for apps installed outside Google
+Play; a website cannot silently install an APK. The workflow artifact remains
+available for troubleshooting.
+
+Debug APKs use temporary CI signing keys and are for testing only. Release APKs
+without a configured release keystore use Android's debug key. Either kind of
+debug-key APK may require uninstalling an older build before installing a new
+one, and is not suitable for distributing updates.
+
+The app prefers Chrome for full-screen Trusted Web Activity mode without
+changing the phone's default browser. If Chrome is not installed or the site
+does not verify the APK's signing certificate through Digital Asset Links, the
+app falls back to a browser tab with its address bar.
 
 For full-screen TWA mode and persistent APK updates, create and securely back
 up a release keystore. Never commit it or share its passwords:
