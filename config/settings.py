@@ -7,7 +7,7 @@ SECRET_KEY = env("SECRET_KEY", "dev-only-change-me")
 DEBUG = env("DEBUG", "0") == "1"  # safe default: production. Local dev: DEBUG=1
 _hosts = [host.strip() for host in env("ALLOWED_HOSTS", "*").split(",") if host.strip()]
 ALLOWED_HOSTS = _hosts + ["localhost", "127.0.0.1"]
-BASE_URL = env("BASE_URL", "http://localhost:8000")  # QR -> BASE_URL/b/<code>
+BASE_URL = env("BASE_URL", "http://localhost:8000" if DEBUG else "https://offlet.in")  # canonical URLs and QR links
 ANDROID_TWA_PACKAGE_ID = env("ANDROID_TWA_PACKAGE_ID", "in.offlet.app")
 ANDROID_TWA_SHA256_CERT_FINGERPRINTS = tuple(
     fingerprint.strip().upper() for fingerprint in env("ANDROID_TWA_SHA256_CERT_FINGERPRINTS", "").split(",")

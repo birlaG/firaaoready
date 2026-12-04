@@ -49,7 +49,7 @@ DESIGN_BRANDING = {
     "organic": {"brand": "#47785b", "background": "#f5f7ef", "icon_start": "#79a985",
                 "icon_end": "#345a43", "icon_accent": "#d8a84e"},
 }
-ASSET_VERSION = "2.6.49"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.50"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 SEO_TITLE = "OFFLet | Digital Loyalty Rewards for Local Shops"
 SEO_DESCRIPTION = ("OFFLet helps local shops bring customers back with digital loyalty cards, QR-code rewards, "
                   "bookings and offers. Start a free trial with no app to install.")
@@ -103,6 +103,8 @@ def shell(request, code=None):
     html = (WEB / "app.html").read_text(encoding="utf-8").replace("{{V}}", ASSET_VERSION)
     html = html.replace("{{BRAND}}", palette["brand"])
     html = html.replace("{{DESIGN}}", escape(design))
+    seo_fallback = (WEB / "seo-landing.html").read_text(encoding="utf-8") if request.path == "/" and not code else ""
+    html = html.replace("<!--SEO_FALLBACK-->", seo_fallback)
     title, description = SEO_TITLE, SEO_DESCRIPTION
     canonical = _site_url("/")
     robots = "index,follow"

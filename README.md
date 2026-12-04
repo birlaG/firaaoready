@@ -12,6 +12,8 @@ python manage.py seed_demo_shops
 ## Deploy
 OFFLet runs directly on Ubuntu without Docker. See **[GUIDE.md](GUIDE.md)** for step-by-step Contabo setup for `offlet.in`, Nginx/HTTPS, backups, upgrades, and rollback. Once installed, upgrade with `bash ./deploy/deploy.sh`.
 
+Public pages include search metadata, a server-rendered homepage, `robots.txt`, and `/sitemap.xml`. Set `BASE_URL` to the site's preferred HTTPS origin in `.env`, then submit `https://your-domain/sitemap.xml` in Google Search Console after deployment.
+
 ## Local development
 Create and activate a virtual environment, install `requirements.txt`, then use `make verify-local` to run Django checks, migration checks, and tests. For individual steps, see `make check-local`, `make migrations-check`, and `make test-local`. Start the development server with `make run-local`.
 

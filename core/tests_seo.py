@@ -13,6 +13,9 @@ class SeoTests(TestCase):
         canonical = settings.BASE_URL.rstrip("/") + "/"
 
         self.assertContains(response, "<title>OFFLet | Digital Loyalty Rewards for Local Shops</title>")
+        self.assertContains(response, '<main class="seo-fallback" id="seo-fallback">')
+        self.assertContains(response, "<h1>Digital loyalty rewards for local shops</h1>")
+        self.assertContains(response, '<a href="/pricing/">See plans and pricing</a>')
         self.assertContains(response, f'<link rel="canonical" href="{canonical}">')
         self.assertContains(response, '<meta name="robots" content="index,follow">')
         self.assertEqual(response["X-Robots-Tag"], "index, follow")
@@ -29,6 +32,12 @@ class SeoTests(TestCase):
 
         self.assertContains(response, '<meta name="robots" content="noindex,follow">')
         self.assertContains(response, f'<link rel="canonical" href="{settings.BASE_URL.rstrip("/")}/">')
+        self.assertNotContains(response, 'id="seo-fallback"')
+
+    def test_shop_shell_does_not_render_homepage_fallback(self):
+        response = self.client.get("/b/unknown/")
+
+        self.assertNotContains(response, 'id="seo-fallback"')
 
     def test_public_pages_have_metadata_and_sitemap_lists_only_public_pages(self):
         page = self.client.get("/pricing/")
