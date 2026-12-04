@@ -93,8 +93,9 @@
     const qr = h('img', { src: '/api/b/' + code() + '/spin-qr.png', width: 150, height: 150, alt: t('QR code for Spin & Win') });
     const cards = wheels.map(wheel => {
       const stats = wheel.analytics;
-      return h('div.card.stack', h('div.hd', h('div', h('h3', wheel.name), h('p.small.muted', audienceLabel(wheel.audience))),
+      return h('div.card.stack.spin-campaign-card', h('div.hd', h('div', h('h3', wheel.name), h('p.small.muted', audienceLabel(wheel.audience))),
         h('span.pill' + (wheel.active ? '.ok' : ''), wheel.active ? t('Active') : t('Paused'))),
+        wheelPreview(S.biz, wheel),
         h('div.g4', kpi('Spins', stats.spins), kpi('Wins', stats.wins), kpi('Coupons redeemed', stats.redeemed), kpi('Coupons ready', stats.active_coupons)),
         h('div.row.wrap', h('button.btn', { onclick: () => wheelEditor(wheel) }, t('Edit')),
           h('button.btn.ghost', { onclick: async () => { await api('spin-wheels/' + wheel.id + '/', 'PATCH', { active: !wheel.active }); FX.render(true); } }, wheel.active ? t('Pause') : t('Activate')),
@@ -126,10 +127,7 @@
     } catch (e) { /* Audio is an optional browser enhancement. */ }
   }
 
-  FX.spinTab = function (business, initial) {
-    const data = initial || {};
-    if (!data.available || !data.wheel) return empty('No wheel today', 'Check back another day for the next Spin & Win campaign.');
-    const wheel = data.wheel, segments = wheel.segments;
+  function makeDial(business, segments) {
     let startAngle = 0;
     const stops = [];
     for (const segment of segments) {
@@ -139,7 +137,6 @@
     const gradient = 'conic-gradient(' + stops.map(([start, color], i) =>
       color + ' ' + start + 'deg ' + (i + 1 < stops.length ? stops[i + 1][0] : 360) + 'deg').join(',') + ')';
     const dial = h('div.spin-dial', { style: { background: gradient } });
-    let offset = 0;
     let cumulative = 0;
     segments.forEach(segment => {
       const angle = cumulative + segment.probability * 1.8;
@@ -149,6 +146,49 @@
       cumulative += segment.probability * 3.6;
     });
     dial.appendChild(h('div.spin-center', business.logo_url ? h('img', { src: business.logo_url, alt: '' }) : '✦'));
+    return dial;
+  }
+
+  function wheelPreview(business, wheel) {
+    const segments = wheel.segments || [];
+    const dial = makeDial(business, segments);
+    const board = h('div.spin-board.spin-board--preview', { role: 'img', 'aria-label': t('Preview of {wheel}', { wheel: wheel.name }) },
+      h('div.spin-pointer', '▼'), dial);
+    const status = h('p.center.muted.spin-preview-status', t('Preview only; no reward is issued.'));
+    let offset = 0, spinning = false;
+    const button = h('button.btn.ghost.sm', { type: 'button', onclick: () => {
+      if (spinning || !segments.length) return;
+      spinning = true;
+      button.disabled = true;
+      status.textContent = t('Spinning preview…');
+      const roll = Math.random() * 100;
+      let remaining = roll;
+      let index = segments.findIndex(segment => { remaining -= Number(segment.probability); return remaining < 0; });
+      if (index < 0) index = segments.length - 1;
+      const selected = segments[index];
+      const before = segments.slice(0, index).reduce((total, segment) => total + Number(segment.probability) * 3.6, 0);
+      const center = before + Number(selected.probability) * 1.8;
+      offset += 360 * 5 + ((360 - center - (offset % 360) + 360) % 360);
+      dial.style.transform = 'rotate(' + offset + 'deg)';
+      const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      window.setTimeout(() => {
+        status.textContent = t('Preview landed on {reward}', { reward: selected.label });
+        button.disabled = false;
+        spinning = false;
+      }, reducedMotion ? 50 : 5100);
+    } }, t('Preview spin'));
+    const rewards = h('div.stack.s.spin-preview-rewards', h('h4', t('Rewards on this wheel')),
+      segments.map(segment => h('div.li', h('span.spin-swatch', { style: { background: segment.color } }, segment.icon),
+        h('div.grow', h('b', segment.label), h('small.muted', t('{n}% chance', { n: segment.probability }))))));
+    return h('div.spin-owner-preview', h('div.spin-preview-demo', board, status, button), rewards);
+  }
+
+  FX.spinTab = function (business, initial) {
+    const data = initial || {};
+    if (!data.available || !data.wheel) return empty('No wheel today', 'Check back another day for the next Spin & Win campaign.');
+    const wheel = data.wheel, segments = wheel.segments;
+    const dial = makeDial(business, segments);
+    let offset = 0;
     const pointer = h('div.spin-pointer', '▼');
     const status = h('p.center.muted', data.spins_remaining ? t('{n} spin(s) left today', { n: data.spins_remaining }) : t('You have used today’s spins. Come back tomorrow!'));
     const spinButton = h('button.btn.lg', { disabled: data.spins_remaining < 1 });
