@@ -540,10 +540,8 @@
   }
   /* the original "all rewards" card, now also carrying the domain */
   const QR_TEMPLATES = [
-    { id: 'poster', label: 'Poster', hint: 'A4 counter poster', draw: drawPoster, print: 'A4' },
-    { id: 'qr-card', label: 'QR card', hint: 'Reward wheel with feature icons around a central QR', draw: drawQrCardTemplate, print: '105mm 150mm' },
-    { id: 'story', label: 'Story', hint: 'WhatsApp status', draw: drawStory, print: null },
-    { id: 'rewards', label: 'Rewards', hint: 'Full rewards card', draw: b => drawRewardsCard(b), print: null }
+    { id: 'qr-card', label: 'QR card', hint: 'Branded shop card with a rewards wheel and a central QR', draw: drawQrCardTemplate, print: '105mm 150mm' },
+    { id: 'rewards', label: 'Rewards', hint: 'Rewards card with shop details and a scan-ready QR', draw: b => drawRewardsCard(b), print: null }
   ];
   function drawQrCard(b, id) { return (QR_TEMPLATES.find(tpl => tpl.id === id) || QR_TEMPLATES[0]).draw(b); }
   function printCanvas(canvas, size) {
@@ -557,14 +555,13 @@
   }
 
   function qrCard() {
-    const b = S.biz, url = location.origin + '/b/' + b.shop_code + '/', box = h('div', { style: 'display:grid;place-items:center;min-height:240px' }, h('div.spin'));
-    let canvas = null, tpl = 'poster';
-    try { tpl = localStorage.fx_qr_tpl || 'poster'; } catch (e) { /* storage blocked */ }
-    if (tpl === 'sticker') {
+    const b = S.biz, url = location.origin + '/b/' + b.shop_code + '/', box = h('div.qr-preview', { role: 'status', 'aria-live': 'polite' }, h('div.spin'));
+    let canvas = null, tpl = 'qr-card';
+    try { tpl = localStorage.fx_qr_tpl || 'qr-card'; } catch (e) { /* storage blocked */ }
+    if (!QR_TEMPLATES.some(x => x.id === tpl)) {
       tpl = 'qr-card';
       try { localStorage.fx_qr_tpl = tpl; } catch (e) { /* storage blocked */ }
     }
-    if (!QR_TEMPLATES.some(x => x.id === tpl)) tpl = 'poster';
     const blob = () => new Promise((res, rej) => canvas.toBlob(x => (x ? res(x) : rej(new Error(t('Something went wrong. Please try again.')))), 'image/png'));
     const fname = (b.name || 'shop').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'shop';
     const mark = () => { try { localStorage['fx_printed_' + b.shop_code] = '1'; } catch (e) { /* ignore */ } };
@@ -578,21 +575,22 @@
       else FX.share(text, url);
     });
     const printBtn = h('button.btn.ghost', { onclick: () => { const cur = QR_TEMPLATES.find(x => x.id === tpl); if (canvas && cur.print) { printCanvas(canvas, cur.print); mark(); } } }, t('Print'));
-    const hint = h('p.muted.small', { style: 'text-align:center;margin:0' });
-    const seg = h('div.seg.qr-seg');
+    const shareBtn = h('button.btn.ghost', { onclick: e => { if (canvas) shareCard(e.currentTarget); } }, t('Share'));
+    const actions = h('div.g2.qr-actions', printBtn, shareBtn);
+    const hint = h('p.muted.small.qr-hint', { style: 'text-align:center;margin:0' });
+    const seg = h('div.seg.qr-seg', { role: 'group', 'aria-label': t('Choose a QR design') });
     const paint = () => {
       canvas = null; box.replaceChildren(h('div.spin'));
       const cur = QR_TEMPLATES.find(x => x.id === tpl);
-      seg.replaceChildren(...QR_TEMPLATES.map(x => h('button', { 'aria-selected': String(x.id === tpl), onclick: () => { tpl = x.id; try { localStorage.fx_qr_tpl = tpl; } catch (e) { /* ignore */ } paint(); } }, t(x.label))));
-      hint.textContent = t(cur.hint); printBtn.style.display = cur.print ? '' : 'none';
+      seg.replaceChildren(...QR_TEMPLATES.map(x => h('button', { type: 'button', 'aria-selected': String(x.id === tpl), 'aria-pressed': String(x.id === tpl), onclick: () => { tpl = x.id; try { localStorage.fx_qr_tpl = tpl; } catch (e) { /* ignore */ } paint(); } }, t(x.label))));
+      hint.textContent = t(cur.hint); printBtn.hidden = !cur.print; actions.classList.toggle('qr-actions--single', !cur.print);
       const mine = tpl;
-      drawQrCard(b, mine).then(c => { if (mine !== tpl) return; canvas = c; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('Your QR card')); c.style.cssText = 'width:100%;max-width:340px;height:auto;border-radius:16px;box-shadow:0 8px 26px -10px #0004'; box.replaceChildren(c); })
+      drawQrCard(b, mine).then(c => { if (mine !== tpl) return; canvas = c; c.className = 'qr-preview-canvas'; c.setAttribute('role', 'img'); c.setAttribute('aria-label', t('Your QR card')); box.replaceChildren(c); })
         .catch(e => box.replaceChildren(h('p.err', e.message), h('button.btn.ghost.sm', { onclick: paint }, t('Try again'))));
     };
     paint();
-    return h('div.card.stack', h('h3', t('Your QR card')), h('p.muted.small', t('A six-part rewards wheel for your shop. Customers scan the center QR to discover spin-and-win, rewards, coins, offers, referrals, and stamp rewards. Download, print, or share it on WhatsApp.')), seg, box, hint,
-      h('div.stack.s', { style: 'width:100%;max-width:340px;margin:0 auto' }, h('button.btn', { onclick: e => { if (canvas) download(e.currentTarget); } }, t('Download')),
-        h('div.g2', printBtn, h('button.btn.ghost', { onclick: e => { if (canvas) shareCard(e.currentTarget); } }, t('Share')))),
+    return h('div.card.stack.qr-card-tools', h('div.stack.s', h('h3', t('Your QR card')), h('p.muted.small', t('Choose a QR design for your shop. Download, print, or share it with customers.'))), seg, box, hint,
+      h('div.stack.s.qr-actions-wrap', { style: 'width:100%;max-width:420px;margin:0 auto' }, h('button.btn', { onclick: e => { if (canvas) download(e.currentTarget); } }, t('Download')), actions),
       h('div.stack.s', { style: 'text-align:center' }, h('small.muted', t('Your shop link')), h('code', { style: 'word-break:break-all;font-size:calc(12.5px * var(--font-scale, .8))' }, url),
         h('div.row.wrap', { style: 'justify-content:center' }, h('button.btn.ghost.sm', { onclick: () => FX.copy(url) }, t('Copy link')), h('a.btn.ghost.sm', { href: '#/counter' }, t('Counter code screen')))));
   }
@@ -678,9 +676,11 @@
       else { body = {}; for (const [k, v] of Object.entries(fields)) body[k] = v.type === 'checkbox' ? v.checked : v.value; }
       await api('b/' + code() + '/settings/', 'PATCH', body); await FX.reloadShops(); toast(t('Saved')); FX.render(true);
     });
-    return h('div.stack.l', { style: 'max-width:820px;min-width:0' }, h('h1', t('My shop')),
+    return h('div.stack.l.owner-shop-settings', { style: 'max-width:820px;min-width:0' },
+      h('div.owner-shop-heading', h('h1', t('My shop')),
+        h('a.btn.ghost.sm', { href: '/b/' + code() + '/', target: '_blank', rel: 'noopener' }, t('Your shop link'))),
       qrCard(),
-      h('div.card.stack', h('h3', t('Shop page')), h('div.g2', field('Shop name', f.name), field('Tagline', f.tagline)), field('About', f.about), h('div.g2', field('Address', f.address), field('Opening hours', f.hours)),
+      h('div.card.stack.owner-shop-section', h('h3', t('Shop page')), h('div.g2', field('Shop name', f.name), field('Tagline', f.tagline)), field('About', f.about), h('div.g2', field('Address', f.address), field('Opening hours', f.hours)),
         h('div.row.wrap', detectLocation, locationMap), locationStatus,
         h('div.g2', field('Phone', f.phone), field('WhatsApp', f.whatsapp)), field('Google Maps link', f.maps_url), h('div.g2', field('UPI ID', f.pay_upi_id), field('Language', f.language)),
         h('details.card', h('summary', t('Social media accounts')), h('p.small.muted', t('Add public profile links. Customers see small follow icons on your shop page.')),
@@ -692,7 +692,7 @@
           h('p.small.muted', t('Recommended banner size: 1000 × 200 px (5:1). The banner is center-cropped to 50 px high. Maximum file size: 2 MB.')),
           bannerPreview, field('Banner image', bannerImage), h('div.row.wrap', removeBannerButton,
             h('button.btn.sm', { onclick: saveBanner }, t('Save advertising banner'))))),
-      h('div.card.stack', h('h3', t('Purchase rules')), field('Approval', rules.approval_mode), h('div.g2', field('Minutes between purchases', rules.cooldown_minutes), field('Purchases per day', rules.daily_cap)),
+      h('div.card.stack.owner-shop-section', h('h3', t('Purchase rules')), field('Approval', rules.approval_mode), h('div.g2', field('Minutes between purchases', rules.cooldown_minutes), field('Purchases per day', rules.daily_cap)),
         h('label.check', rules.require_bill_photo, h('span', t('Ask customers for a bill photo'))), field('Shop radius (metres, 0 = off)', rules.max_distance_m, 'Purchases from farther away are flagged for your review.'),
         h('button.btn', { style: 'justify-self:start', onclick: save(rules) }, t('Save rules'))),
       servicesCard(b), teamCard(),

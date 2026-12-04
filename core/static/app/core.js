@@ -1043,11 +1043,15 @@
     const old = inp({ type: 'password', autocomplete: 'current-password' }), nw = inp({ type: 'password', autocomplete: 'new-password' });
     const photo = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; const fd = new FormData(); fd.append('profile_image', f); try { await api('me/profile-image/', 'PATCH', fd); toast(t('Photo updated')); FX.render(true); } catch (x) { toast(x.message, true); } } });
     const designCard = me.is_superuser ? await designPicker() : null;
-    return h('div.stack.l', h('h1', t('Account')),
-      designCard ? h('div.card.stack', h('h3', t('Global interface design')), designCard) : null,
-      h('div.card.stack', h('div.row', avatar(me.name, img), h('div.grow', h('b', me.name || t('Add your name')), h('div.muted.small', me.mobile)), h('button.btn.ghost.sm', { onclick: () => photo.click() }, t('Change photo')), photo),
-        field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => { await api('me/profile/', 'PATCH', { name: name.value }); S.user = null; await FX.render(true); toast(t('Saved')); }) }, t('Save name'))),
-      h('div.card.stack', h('h3', t('Password recovery')), h('p.small.muted', t('Add a verified email to receive password-reset codes when SMS is unavailable.')),
+    const section = (className, title, ...children) => h('section.card.stack.account-section.' + className, h('h3', t(title)), ...children);
+    return h('div.stack.l.account-page', h('h1', t('Account')),
+      designCard ? section('account-section--design', 'Global interface design', designCard) : null,
+      h('div.account-grid',
+        h('section.card.stack.account-section.account-section--profile',
+          h('div.account-identity', avatar(me.name, img), h('div.grow', h('b', me.name || t('Add your name')), h('div.muted.small', me.mobile)),
+            h('button.btn.ghost.sm', { onclick: () => photo.click() }, t('Change photo')), photo),
+          h('div.account-name-form', field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => { await api('me/profile/', 'PATCH', { name: name.value }); S.user = null; await FX.render(true); toast(t('Saved')); }) }, t('Save name')))),
+        section('account-section--recovery', 'Password recovery', h('p.small.muted', t('Add a verified email to receive password-reset codes when SMS is unavailable.')),
         field('Recovery email', recoveryEmail), recoveryStatus,
         h('button.btn.ghost', { onclick: e => busy(e.target, async () => {
           const result = await api('auth/email/request/', 'POST', { email: recoveryEmail.value.trim() });
@@ -1059,12 +1063,12 @@
           emailConfirm.hidden = false;
           toast(FX.tr(result.detail));
         }) }, t('Send verification code')), emailConfirm),
-      h('div.card.stack', h('h3', t('Language')), h('div.seg', ['en', 'hi'].map(l => h('button', { 'aria-selected': String(FX.lang === l), onclick: () => { FX.setLang(l); FX.start(true); } }, l === 'en' ? 'English' : 'हिन्दी')))),
-      h('div.card.stack', h('h3', t('Change password')), field('Current password', old), field('New password', nw), h('button.btn.ghost', { onclick: e => busy(e.target, async () => { await api('auth/change-password/', 'POST', { old: old.value, new: nw.value }); old.value = nw.value = ''; toast(t('Password changed.')); }) }, t('Update password'))),
-      hidden.length ? h('div.card', h('h3', t('Hidden shops')), hidden.map(s => h('div.li', h('span.grow', s.business__name), h('button.btn.soft.sm', { onclick: async () => { await api('me/shops/' + s.business__shop_code + '/restore/', 'POST'); FX.render(true); } }, t('Restore'))))) : null,
-      h('div.card.stack', h('h3', t('Your data')), h('p.muted.small', t('You can delete your account and personal data at any time.')),
+        section('account-section--language', 'Language', h('div.seg', ['en', 'hi'].map(l => h('button', { 'aria-selected': String(FX.lang === l), onclick: () => { FX.setLang(l); FX.start(true); } }, l === 'en' ? 'English' : 'हिन्दी')))),
+        section('account-section--security', 'Change password', field('Current password', old), field('New password', nw), h('button.btn.ghost', { onclick: e => busy(e.target, async () => { await api('auth/change-password/', 'POST', { old: old.value, new: nw.value }); old.value = nw.value = ''; toast(t('Password changed.')); }) }, t('Update password'))),
+        hidden.length ? section('account-section--shops', 'Hidden shops', hidden.map(s => h('div.li', h('span.grow', s.business__name), h('button.btn.soft.sm', { onclick: async () => { await api('me/shops/' + s.business__shop_code + '/restore/', 'POST'); FX.render(true); } }, t('Restore'))))) : null,
+        section('account-section--danger', 'Your data', h('p.muted.small', t('You can delete your account and personal data at any time.')),
         h('button.btn.danger', { onclick: async () => { if (await confirmBox(t('Delete your account permanently? This cannot be undone.'), t('Delete my account'), true)) { await api('me/', 'DELETE'); FX.signOut(); } } }, t('Delete my account'))),
-      h('button.btn.ghost', { onclick: FX.signOut }, t('Log out')));
+        h('button.btn.ghost.account-signout', { onclick: FX.signOut }, t('Log out'))));
   };
 
   /* ---------------- shared: counter code screen ---------------- */

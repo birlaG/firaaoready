@@ -82,6 +82,25 @@ img{max-width:100%}
 .banner{display:flex;gap:12px;align-items:center;padding:12px 16px;border-radius:var(--r2);background:var(--gold-s);color:var(--gold-d);margin-bottom:16px}
 .banner.red{background:var(--red-s);color:#8c241d}.banner.green{background:var(--green-s);color:#0f5d3b}.banner.blue{background:var(--blue-s);color:#24389b}
 
+/* Account and owner settings keep related controls together on wide screens. */
+.account-page{width:min(100%,820px);margin-inline:auto}
+.account-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:14px}
+.account-section{min-width:0;margin:0}
+.account-section--profile,.account-section--design,.account-section--shops,.account-section--danger,.account-signout{grid-column:1/-1}
+.account-identity{display:flex;align-items:center;gap:14px;min-width:0;padding-bottom:14px;border-bottom:1px solid var(--line)}
+.account-identity .avatar{width:56px;height:56px;font-size:20px}
+.account-name-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+.account-section--danger{border-color:#f0c6c2;background:color-mix(in srgb,var(--red-s) 42%,var(--card))}
+.account-signout{justify-self:start}
+.owner-shop-settings{gap:16px}
+.owner-shop-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.owner-shop-section{min-width:0;margin:0}
+@media(max-width:620px){
+  .account-grid{grid-template-columns:minmax(0,1fr)}
+  .account-name-form{grid-template-columns:minmax(0,1fr)}
+  .account-name-form>.btn{justify-self:start}
+}
+
 /* ---------- controls ---------- */
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:9px 18px;border-radius:var(--r1);border:1px solid var(--brand);background:var(--brand);color:#fff;font-weight:600;cursor:pointer;text-decoration:none;white-space:nowrap}
 .btn:hover{background:var(--brand-d);border-color:var(--brand-d)}
@@ -915,8 +934,15 @@ body{font-size:calc(15px * var(--font-scale,1))}
 .offer-title{font-size:calc(17px * var(--font-scale,.8))}
 .offer-left{font-size:12px;font-weight:700;padding:4px 9px;border-radius:99px;background:#eef2ff;color:#3730a3}
 .offer-left.hot{background:#fee2e2;color:#b91c1c}
-.qr-seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;width:100%;max-width:340px;margin:0 auto}
-.qr-seg button{padding:7px 4px;font-size:13px}
+.qr-card-tools{width:100%;max-width:820px}
+.qr-seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(120px,1fr);width:max-content;max-width:100%;margin:0 auto}
+.qr-seg button{min-height:40px;padding:8px 18px;font-size:14px}
+.qr-preview{display:grid;place-items:center;width:100%;min-height:240px;padding:12px;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+.qr-preview-canvas{display:block;width:100%;max-width:420px;height:auto;border-radius:8px;box-shadow:0 8px 26px -10px #0004}
+.qr-hint{max-width:520px;justify-self:center;line-height:1.45}
+.qr-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.qr-actions .btn{width:100%}
+.qr-actions--single{grid-template-columns:minmax(0,1fr)}
 @media (prefers-reduced-motion:no-preference){.coin-hero{animation:fxrise .35s ease both}}
 @keyframes fxrise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 .coin-pass{flex-direction:column;align-items:stretch}
