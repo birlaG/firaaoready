@@ -1,7 +1,7 @@
 from rest_framework.test import APITestCase
 from django.test import override_settings
 
-from .models import AppAppearance, User
+from .models import AppAppearance, DonationLinkSettings, User
 from .pages import ASSET_VERSION
 
 
@@ -19,6 +19,32 @@ class AppAppearanceTests(APITestCase):
         AppAppearance.objects.create(pk=1, design="aurora")
         shell = self.client.get("/app/")
         self.assertContains(shell, '<html lang="en" data-design="aurora">', html=False)
+
+    def test_donation_link_is_hidden_until_configured_and_opens_in_a_new_tab(self):
+        shell = self.client.get("/app/")
+        self.assertContains(shell, 'window.OFFLET_DONATION_URL="";', html=False)
+
+        DonationLinkSettings.objects.create(donation_url="https://donate.example.org/?ref=app&source=header")
+        shell = self.client.get("/app/")
+        self.assertContains(
+            shell,
+            'window.OFFLET_DONATION_URL="https://donate.example.org/?ref=app\\u0026source=header";',
+            html=False,
+        )
+        classic = self.client.get("/app/classic/")
+        self.assertContains(classic, 'href="https://donate.example.org/?ref=app&amp;source=header"')
+        self.assertContains(classic, 'target="_blank" rel="noopener noreferrer"')
+        self.assertContains(classic, f'src="/static/app/donate-icon.png?v={ASSET_VERSION}"')
+        self.assertContains(
+            shell,
+            f'window.OFFLET_DONATION_ICON="/static/app/donate-icon.png?v={ASSET_VERSION}";',
+            html=False,
+        )
+
+    def test_invalid_donation_link_scheme_is_not_published(self):
+        DonationLinkSettings.objects.create(donation_url="javascript:alert(1)")
+        shell = self.client.get("/app/")
+        self.assertContains(shell, 'window.OFFLET_DONATION_URL="";', html=False)
 
     def test_branding_palette_follows_each_global_design(self):
         palettes = {

@@ -91,3 +91,4 @@ your own credentials and end-to-end verification; passing the local tests does n
 - **Delete my account (DPDP):** customers are erased; owners/agents are anonymised and their shops closed (invoices and commissions must be kept for accounts).
 - **Platform stats:** `GET /api/admin/stats/` with a staff user's token (create one with `createsuperuser`, then log in via `/api/auth/login/`).
 - **Global interface designs:** a superuser can open Account in the app, preview Modern minimal, Aurora glass, Neo-brutal pop, Midnight luxe or Organic editorial, then publish one design for all users. Active sessions sync the selection within a minute.
+- **Donation button:** a superuser can add or update the donation URL under `/admin` -> **Donation link settings**. The icon is shown in the app header only when a valid HTTP(S) link is configured; it opens in a new tab.

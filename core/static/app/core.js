@@ -58,6 +58,12 @@
   };
   const ico = n => { const s = h('span'); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || '') + '</svg>'; return s.firstChild; };
   FX.ico = ico;
+  const donationUrl = window.OFFLET_DONATION_URL || '';
+  const donationIcon = window.OFFLET_DONATION_ICON || '/static/app/donate-icon.png';
+  FX.donationLink = () => donationUrl ? h('a.iconbtn.donation-link', {
+    href: donationUrl, target: '_blank', rel: 'noopener noreferrer',
+    'aria-label': t('Donate'), title: t('Donate')
+  }, h('img.donation-icon', { src: donationIcon, alt: '' })) : null;
   FX.iconButton = (icon, label, props) => h('button.iconbtn.iconbtn-danger',
     Object.assign({ type: 'button', 'aria-label': t(label), title: t(label) }, props), ico(icon));
 
@@ -693,6 +699,7 @@
           onclick: FX.cycleTextSize,
           style: 'font-weight:800;font-size:calc(13px * var(--font-scale, .8))'
         }, 'Aa'),
+        FX.donationLink(),
         h('button.iconbtn#notificationToggle', { 'aria-label': t('Notifications'), onclick: FX.inbox }, ico('bell'), h('span.dot#bellDot', { hidden: true }))),
         h('main#view')),
       h('nav.tabs', { 'aria-label': 'Main' })));

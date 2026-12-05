@@ -3,6 +3,7 @@ Object.assign(window.FX_HI = window.FX_HI || {}, {
 "Poster": "पोस्टर", "QR card": "QR कार्ड", "Story": "स्टोरी",
 "A4 counter poster": "A4 काउंटर पोस्टर", "Reward wheel with feature icons around a central QR": "बीच में QR और चारों ओर फ़ीचर आइकन वाला रिवॉर्ड व्हील", "WhatsApp status": "WhatsApp स्टेटस", "Full rewards card": "पूरा रिवॉर्ड कार्ड",
 "Print": "प्रिंट",
+"Donate": "दान करें",
 "Choose a QR design": "QR डिज़ाइन चुनें",
 "Branded shop card with a rewards wheel and a central QR": "दुकान के ब्रांड वाले कार्ड पर रिवॉर्ड व्हील और बीच में QR",
 "Rewards card with shop details and a scan-ready QR": "दुकान की जानकारी और स्कैन करने योग्य QR वाला रिवॉर्ड कार्ड",

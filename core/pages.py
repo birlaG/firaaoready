@@ -1,6 +1,7 @@
 import json
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from xml.sax.saxutils import escape as xml_escape
 
 import segno
@@ -9,9 +10,9 @@ from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
-from django.utils.html import escape
+from django.utils.html import escape, format_html
 from django.utils.safestring import mark_safe
-from .models import AppAppearance, Business, Vendor
+from .models import AppAppearance, Business, DonationLinkSettings, Vendor
 
 WEB = Path(__file__).parent / "web"
 SIZES = {"a6": ("105mm 148mm", 1), "a5": ("148mm 210mm", 1), "a4": ("210mm 297mm", 1),
@@ -49,7 +50,7 @@ DESIGN_BRANDING = {
     "organic": {"brand": "#47785b", "background": "#f5f7ef", "icon_start": "#79a985",
                 "icon_end": "#345a43", "icon_accent": "#d8a84e"},
 }
-ASSET_VERSION = "2.6.53"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.55"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 SEO_TITLE = "OFFLet | Digital Loyalty Rewards for Local Shops"
 SEO_DESCRIPTION = ("OFFLet helps local shops bring customers back with digital loyalty cards, QR-code rewards, "
                   "bookings and offers. Start a free trial with no app to install.")
@@ -96,6 +97,15 @@ def _active_design():
     return design if design in DESIGN_BRANDING else "minimal"
 
 
+def _donation_url():
+    url = DonationLinkSettings.objects.filter(pk=1).values_list("donation_url", flat=True).first() or ""
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return ""
+    return url if parsed.scheme in ("http", "https") and parsed.netloc else ""
+
+
 def shell(request, code=None):
     """Render the app shell with indexable homepage metadata and noindex shop/app routes."""
     design = _active_design()
@@ -103,6 +113,10 @@ def shell(request, code=None):
     html = (WEB / "app.html").read_text(encoding="utf-8").replace("{{V}}", ASSET_VERSION)
     html = html.replace("{{BRAND}}", palette["brand"])
     html = html.replace("{{DESIGN}}", escape(design))
+    donation_url = _donation_url()
+    donation_json = json.dumps(donation_url).replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    donation_json = donation_json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
+    html = html.replace("{{DONATION_URL}}", donation_json)
     seo_fallback = (WEB / "seo-landing.html").read_text(encoding="utf-8") if request.path == "/" and not code else ""
     html = html.replace("<!--SEO_FALLBACK-->", seo_fallback)
     title, description = SEO_TITLE, SEO_DESCRIPTION
@@ -187,6 +201,13 @@ def domain_qr_download(request):
 def classic(request):
     """The previous single-file UI, kept one release as a fallback (/app/classic/)."""
     html = (WEB / "app_classic.html").read_text(encoding="utf-8")
+    donation_url = _donation_url()
+    donation_button = format_html(
+        '<a class="donation-link" href="{}" target="_blank" rel="noopener noreferrer" '
+        'aria-label="Donate" title="Donate"><img class="donation-icon" src="/static/app/donate-icon.png?v={}" alt=""></a>',
+        donation_url, ASSET_VERSION
+    ) if donation_url else ""
+    html = html.replace("{{DONATION_BUTTON}}", str(donation_button))
     html = html.replace("</head>", '<style>.brand-mark{background:url("/icon.svg") center/cover no-repeat}.brand-mark svg{display:none}</style></head>', 1)
     html = html.replace("</body>", f'<script src="/static/app/install.js?v={ASSET_VERSION}"></script></body>')
     response = HttpResponse(html, content_type="text/html")

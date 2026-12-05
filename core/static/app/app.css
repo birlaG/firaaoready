@@ -47,6 +47,7 @@ img{max-width:100%}
 .top select{max-width:220px}
 .iconbtn{position:relative;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:#fff;display:grid;place-items:center;cursor:pointer}
 .iconbtn svg{width:20px;height:20px;stroke:var(--ink2);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.iconbtn .donation-icon{width:26px;height:26px;object-fit:contain}
 .iconbtn-danger{color:var(--red)}
 .iconbtn-danger svg{stroke:currentColor}
 .iconbtn-danger:hover{background:var(--red-s);border-color:#f0c6c2}

@@ -410,6 +410,16 @@ class AppAppearance(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class DonationLinkSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    donation_url = models.URLField(
+        max_length=500,
+        blank=True,
+        help_text="Public HTTP(S) URL opened from the donation icon in the app header.",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class GatewayPlan(models.Model):
     """A Razorpay plan OFFLet created itself, so AutoPay works with only the API keys (no copying plan IDs by hand).
     A new row replaces the old one if the price in settings changes."""
