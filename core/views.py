@@ -7,6 +7,7 @@ from django.conf import settings
 from django.core.files.storage import default_storage
 from django.db import transaction
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.db.models import Avg, Count, Q
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -18,7 +19,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from . import services
 from . import blueprints
-from .models import (Vendor, Business, CustomerProfile, Feedback, Program, PurchaseEntry, Reward, Task, User,
+from .models import (Vendor, Business, ChaiInviteSettings, ChaiMatch, CustomerProfile, Feedback, Program, PurchaseEntry, Reward, Task, User,
                      ShopOffer, ShopOfferItem, can_manage, new_shop_code)
 from .notify import announce_shop_customers
 from .serializers import (BusinessSerializer, CoinPurchaseSubmitSerializer, EntrySerializer, ProgramSerializer,
@@ -151,6 +152,10 @@ def discover_shops(request):
         list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items").order_by("name")[:200])
         + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items").order_by("category", "name")[:50])
     )
+    chai_bonus = (ChaiInviteSettings.objects.filter(pk=1).values_list("bonus_coins", flat=True).first() or 20
+                  if settings.CHAI_INVITE_ENABLED else 0)
+    chai_radius = (ChaiInviteSettings.objects.filter(pk=1).values_list("invite_radius_km", flat=True).first() or 5
+                   if settings.CHAI_INVITE_ENABLED else 0)
     rating_rows = Feedback.objects.filter(
         profile__business_id__in=[biz.id for biz in businesses]
     ).filter(
@@ -198,6 +203,9 @@ def discover_shops(request):
             "logo_url": biz.logo.url if biz.logo else "", "lat": biz.lat, "lng": biz.lng,
             "distance_km": round(distance_km, 1) if distance_km is not None else None,
             "joined": biz.id in joined_ids,
+            "chai_enabled": settings.CHAI_INVITE_ENABLED,
+            "chai_bonus_coins": chai_bonus,
+            "chai_invite_radius_km": chai_radius,
             "rating_average": round(float(rating["average"]), 1) if rating else None,
             "rating_count": rating["count"] if rating else 0,
             "matched_items": matched_items,
@@ -291,6 +299,11 @@ def public_business(request, code):
             Q(ends_on__isnull=True) | Q(ends_on__gte=timezone.localdate())).prefetch_related("items"), many=True
     ).data
     data["brand"] = {"name": settings.BRAND_NAME, "domain": settings.BRAND_DOMAIN, "url": settings.BASE_URL}
+    data["chai_enabled"] = settings.CHAI_INVITE_ENABLED
+    data["chai_bonus_coins"] = (ChaiInviteSettings.objects.filter(pk=1).values_list("bonus_coins", flat=True).first() or 20
+                                 if settings.CHAI_INVITE_ENABLED else 0)
+    data["chai_invite_radius_km"] = (ChaiInviteSettings.objects.filter(pk=1).values_list("invite_radius_km", flat=True).first() or 5
+                                     if settings.CHAI_INVITE_ENABLED else 0)
     coin_cfg = getattr(biz, "coin_program", None)
     data["coins"] = ({"spend_per_coin": coin_cfg.spend_per_coin, "visit_coins": coin_cfg.visit_coins,
                       "welcome_bonus": coin_cfg.welcome_bonus, "referrer_bonus": coin_cfg.referrer_bonus,
@@ -522,14 +535,44 @@ def login(request):
 def profile(request):
     user = request.user
     if request.method == "PATCH":
-        name = request.data.get("name")
-        if not isinstance(name, str) or len(name.strip()) > 150:
-            raise ValidationError("Enter a name up to 150 characters.")
-        user.first_name = name.strip()
-        user.save(update_fields=["first_name"])
+        fields = []
+        if "name" in request.data:
+            name = request.data.get("name")
+            if not isinstance(name, str) or len(name.strip()) > 150:
+                raise ValidationError("Enter a name up to 150 characters.")
+            user.first_name = name.strip()
+            fields.append("first_name")
+        if "dob" in request.data:
+            value = request.data.get("dob")
+            dob = parse_date(str(value)) if value else None
+            if value and (dob is None or dob >= timezone.localdate()):
+                raise ValidationError({"dob": "Enter a valid date before today."})
+            user.dob = dob
+            fields.append("dob")
+        if "gender" in request.data:
+            gender = str(request.data.get("gender", ""))
+            if gender not in dict(User.GENDERS):
+                raise ValidationError({"gender": "Choose a valid gender option."})
+            user.gender = gender
+            fields.append("gender")
+        if "match_pref" in request.data:
+            preference = str(request.data.get("match_pref", ""))
+            if preference not in dict(User.MATCH_PREFERENCES):
+                raise ValidationError({"match_pref": "Choose a valid match preference."})
+            user.match_pref = preference
+            fields.append("match_pref")
+        if fields:
+            user.save(update_fields=fields)
     return Response({
         "name": user.first_name, "mobile": user.username, "role": user.role,
         "email": user.email, "email_verified": user.email_verified,
+        "phone_verified": user.phone_verified, "dob": user.dob, "gender": user.gender,
+        "match_pref": user.match_pref, "chai_trust_score": user.chai_trust_score,
+        "chai_suspended": user.chai_suspended,
+        "chai_successful_meetups": ChaiMatch.objects.filter(status="completed").filter(
+            Q(request__requester=user) | Q(accepter=user)
+        ).count(),
+        "chai_enabled": settings.CHAI_INVITE_ENABLED,
         "is_superuser": user.is_superuser,
     })
 

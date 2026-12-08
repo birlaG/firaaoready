@@ -1,5 +1,5 @@
 from django.urls import path
-from . import engage_views as ev, extras as ex, reports as rp, views as v, billing as b, vendors as vd, spin_views as sv
+from . import engage_views as ev, extras as ex, reports as rp, views as v, billing as b, vendors as vd, spin_views as sv, chai
 
 urlpatterns = [
     path("auth/register/", v.register),
@@ -84,4 +84,12 @@ urlpatterns = [
     path("blueprints/", ev.blueprint_list), path("b/<str:code>/blueprint/", ev.blueprint_apply),
     path("b/<str:code>/services/", ev.services_), path("services/<int:pk>/", ev.service_detail),
     path("b/<str:code>/bookings/", ev.bookings), path("bookings/<int:pk>/action/", ev.booking_action),
+    path("chai/phone/otp/", chai.phone_otp), path("chai/phone/verify/", chai.phone_verify),
+    path("chai/requests/", chai.requests), path("chai/requests/<int:pk>/", chai.request_detail),
+    path("chai/requests/<int:pk>/accept/", chai.accept), path("chai/requests/<int:pk>/decline/", chai.decline),
+    path("chai/requests/<int:pk>/cancel/", chai.cancel), path("chai/requests/<int:pk>/widen/", chai.widen),
+    path("chai/invites/", chai.invites), path("chai/matches/", chai.matches),
+    path("chai/matches/<int:pk>/messages/", chai.messages),
+    path("chai/matches/<int:pk>/scan/", chai.scan), path("chai/matches/<int:pk>/block/", chai.block),
+    path("chai/matches/<int:pk>/report/", chai.report), path("chai/matches/<int:pk>/friend/", chai.friend),
 ]

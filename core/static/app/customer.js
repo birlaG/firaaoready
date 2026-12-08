@@ -264,10 +264,16 @@
     discover();
     const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     const name = (S.user && S.user.name) || '';
-    const tiles = FX.tiles([['🏪', 'Add shop', () => { code.focus(); code.scrollIntoView({ behavior: 'smooth', block: 'center' }); }], ['🎁', 'My rewards', '#/rewards', w.total_rewards || null], ['🔔', 'Alerts', FX.inbox, S.unread || null], ['👤', 'Account', '#/account']]);
+    const tileItems = [['🏪', 'Add shop', () => { code.focus(); code.scrollIntoView({ behavior: 'smooth', block: 'center' }); }], ['🎁', 'My rewards', '#/rewards', w.total_rewards || null], ['🔔', 'Alerts', FX.inbox, S.unread || null], ['👤', 'Account', '#/account']];
+    const tiles = FX.tiles(tileItems);
+    const chaiAction = S.user && S.user.chai_enabled ? h('a.chai-home-cta', { href: '#/chai' },
+      h('span.chai-home-icon', '🍵'),
+      h('span.grow', h('b', t('Chai Invite')), h('small', t(S.user.chai_suspended ? 'Access paused while reports are reviewed' : 'Find a chai companion at a partner shop'))),
+      h('span.chai-home-arrow', '→')) : null;
     const hero = h('div.hero-me', h('div', h('h1', t(hello) + (name ? ', ' + name : '')),
       !w.shops.length ? h('p', t('Scan a shop QR code to get your first stamp.')) : null),
       w.shops.length ? h('div.hero-stats', h('div.hero-stat', h('b', w.total_rewards), h('span', t('Rewards ready'))), h('div.hero-stat', h('b', w.shops.length), h('span', t('Shops'))), h('div.hero-stat', h('b', w.total_visits), h('span', t('Visits')))) : null,
+      chaiAction,
       tiles);
     const how = h('div.card.stack', h('h3', t('How it works')),
       [['📷', 'Scan the QR code at the counter'], ['✅', 'Tap once after you buy to collect a stamp'], ['🎁', 'Show your reward pass and enjoy']].map(([e, x]) => h('div.row', h('span', { style: 'font-size:calc(26px * var(--font-scale, .8))' }, e), h('span', t(x)))));
@@ -757,7 +763,7 @@
     const next = coins.next_reward, rules = coinRules(coins), history = coins.history || [];
     const pending = coins.redemptions.filter(r => r.status === 'pending');
     return h('div.card.stack.coin-card',
-      h('div.coin-hero', h('div.coin-balance', h('small', t('Your coins')), h('div.coin-big', '🪙 ', h('span.num', String(coins.balance)))),
+      h('div.coin-hero', h('div.coin-balance', h('div.coin-big', h('img.coin-emoji', { src: '/static/app/offlet-rupee-coin.svg', alt: '', width: 34, height: 34 }), h('span.num', String(coins.balance)))),
         next ? h('div.coin-next',
           h('div.bar', {
             role: 'progressbar',
@@ -895,6 +901,353 @@
       h("div.invite-stats", FX.kpi(t("Friends joined"), r.joined), FX.kpi(t("Made a purchase"), r.purchased), FX.kpi(t("Coins earned"), r.coins_earned)),
       r.friends && r.friends.length ? h('div.card', h('h3', t('Your friends')), r.friends.map(f => h('div.li', h('div.grow', h('b', f.name), h('div.small.muted', FX.fmtDT(f.joined_at))),
         pill(t(f.status === 'purchased' ? 'Purchased' : 'Joined'), f.status === 'purchased' ? 'ok' : 'warn')))) : null);
+  }
+
+  function localInputValue(date) {
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  }
+  async function chaiRequestForm() {
+    let userLocation = null, selectedShop = null;
+    let sendButton = null;
+    const search = inp({ type: 'search', maxlength: 120, ph: t('Search city, area or partner shop'), 'aria-label': t('Search by city, area or shop') });
+    const results = h('div.chai-shop-results');
+    const selected = h('div.chai-selected-shop', { hidden: true });
+    const searchStatus = h('p.small.muted', t('Browse active partner shops, search by city or area, or use your current location.'));
+    const error = h('p.err', { role: 'alert' });
+    const find = h('button.btn.ghost', { type: 'button', onclick: () => findShops() }, t('Search'));
+    const nearby = h('button.btn.ghost', { type: 'button', onclick: () => {
+      if (!navigator.geolocation) { searchStatus.textContent = t('Location is not supported on this device. Search by city or area instead.'); return; }
+      searchStatus.textContent = t('Finding nearby partner shops…');
+      navigator.geolocation.getCurrentPosition(position => {
+        userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+        searchStatus.textContent = t('Location is used only to sort nearby shops and is not saved.');
+        findShops();
+      }, () => { searchStatus.textContent = t('Location permission was denied. Search by city or area instead.'); },
+      { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 });
+    } }, t('Near me'));
+    const browseAll = h('button.btn.ghost.sm', { type: 'button', onclick: () => {
+      userLocation = null;
+      search.value = '';
+      searchStatus.textContent = t('Showing active partner shops across the city.');
+      findShops();
+    } }, t('Browse city-wide'));
+    const startDate = new Date(Date.now() + 30 * 60000);
+    startDate.setSeconds(0, 0);
+    const endDate = new Date(startDate.getTime() + 60 * 60000);
+    const start = inp({ type: 'datetime-local', value: localInputValue(startDate), min: localInputValue(new Date()) });
+    const end = inp({ type: 'datetime-local', value: localInputValue(endDate), min: start.value });
+    start.addEventListener('change', () => {
+      const next = new Date(start.value);
+      if (Number.isFinite(next.getTime())) {
+        end.min = start.value;
+        end.value = localInputValue(new Date(next.getTime() + 60 * 60000));
+      }
+    });
+    const item = sel([['tea', t('Tea')], ['coffee', t('Coffee')], ['other', t('Other')]], 'tea');
+    const pay = sel([['split', t('Split')], ['treat', t('I will treat')]], 'split');
+    const topic = sel(['cricket', 'study', 'business', 'music', 'books', 'food', 'other'].map(value => [value, t(value[0].toUpperCase() + value.slice(1))]), 'cricket');
+    const note = h('textarea', { maxlength: 100, rows: 2, placeholder: t('Optional note') });
+    const reward = h('p.chai-reward-note', t('Select a partner shop to see the meet-up reward.'));
+    const locationStatus = h('p.small.muted');
+    const chooseShop = shop => {
+      selectedShop = shop;
+      if (sendButton) sendButton.disabled = false;
+      selected.hidden = false;
+      selected.replaceChildren(
+        h('div.row.between', h('div.grow', h('b', shop.name), shop.address ? h('small.muted', shop.address) : null),
+          shop.distance_km != null ? pill(shop.distance_km < 1 ? '< 1 km' : shop.distance_km + ' km', 'info') : null),
+        reward, locationStatus);
+      reward.textContent = t('Both customers earn {n} bonus coins after the shop QR meet-up confirmation.', {
+        n: shop.chai_bonus_coins || 0
+      });
+      locationStatus.textContent = shop.lat != null && shop.lng != null
+        ? t('Eligible, verified customers connected to partner shops within {n} km may receive this invite.', {
+          n: shop.chai_invite_radius_km || 5
+        })
+        : t('This shop has no map location yet, so nearby distance matching is unavailable. A small city-wide eligible pool will be used until the shop adds its location.');
+      results.querySelectorAll('.chai-shop-option').forEach(button => {
+        button.setAttribute('aria-pressed', String(button.dataset.shopCode === shop.shop_code));
+      });
+    };
+    async function findShops() {
+      error.textContent = '';
+      searchStatus.textContent = userLocation
+        ? t('Finding active partner shops near you…')
+        : search.value.trim() ? t('Searching partner shops…') : t('Loading active partner shops across the city…');
+      results.replaceChildren(h('div.muted', t('Loading partner shops…')));
+      const params = new URLSearchParams();
+      if (search.value.trim()) params.set('q', search.value.trim());
+      if (userLocation) {
+        params.set('lat', userLocation.lat);
+        params.set('lng', userLocation.lng);
+      }
+      try {
+        const response = await api('shops/discover/?' + params.toString());
+        const shops = (response.shops || []).filter(shop => !shop.is_demo && shop.chai_enabled);
+        const hasLocatedShops = shops.some(shop => shop.distance_km != null);
+        searchStatus.textContent = userLocation
+          ? hasLocatedShops
+            ? t('Nearby results are sorted by distance. Your exact location is not saved.')
+            : t('Partner shops have not added map locations yet, so nearby sorting is unavailable. Showing active city shops.')
+          : t('Choose a partner shop. Its owner will be notified when you send the request.');
+        if (!shops.length) {
+          selectedShop = null;
+          selected.hidden = true;
+          if (sendButton) sendButton.disabled = true;
+          results.replaceChildren(empty('No partner shops found', 'Try another city or area, or browse all shops.'));
+          return;
+        }
+        if (selectedShop && !shops.some(shop => shop.shop_code === selectedShop.shop_code)) {
+          selectedShop = null;
+          selected.hidden = true;
+          if (sendButton) sendButton.disabled = true;
+        }
+        results.replaceChildren(...shops.map(shop => h('button.chai-shop-option', {
+          type: 'button',
+          'aria-pressed': String(selectedShop && selectedShop.shop_code === shop.shop_code),
+          'data-shop-code': shop.shop_code,
+          onclick: () => chooseShop(shop)
+        }, h('span.chai-shop-emoji', shop.category_emoji || '🏪'),
+        h('span.grow', h('b', shop.name), h('small', shop.address || shop.category_label),
+          shop.distance_km != null ? h('small.muted', shop.distance_km < 1 ? '< 1 km' : shop.distance_km + ' km') : null),
+        h('span.chai-shop-select', t(selectedShop && selectedShop.shop_code === shop.shop_code ? 'Selected' : 'Choose')))));
+        if (selectedShop) {
+          const current = shops.find(shop => shop.shop_code === selectedShop.shop_code);
+          if (current) chooseShop(current);
+        }
+      } catch (failure) {
+        results.replaceChildren();
+        searchStatus.textContent = t('Could not load partner shops. Try again.');
+        error.textContent = failure.message;
+      }
+    }
+    let searchTimer = null;
+    search.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); findShops(); } });
+    search.addEventListener('input', () => {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(findShops, 350);
+    });
+    await findShops();
+    sendButton = h('button.btn.lg.block', { disabled: !selectedShop, onclick: e => busy(e.currentTarget, async () => {
+      error.textContent = '';
+      if (!selectedShop) { error.textContent = t('Choose a partner shop first.'); return; }
+      try {
+        const created = await api('chai/requests/', 'POST', {
+          shop_code: selectedShop.shop_code,
+          time_slot_start: new Date(start.value).toISOString(),
+          time_slot_end: new Date(end.value).toISOString(),
+          item: item.value, pay_type: pay.value, topic: topic.value, note: note.value
+        });
+        sessionStorage.chai_view = 'requests';
+        const count = Number(created.invites_sent || 0);
+        toast(count
+          ? t('Request sent. The shop was notified and {n} customers were invited.', { n: count })
+          : t('Request sent to the shop, but no eligible customers were available to invite yet. Check phone verification, age and shop location.'), !count);
+        FX.go('chai');
+      } catch (failure) { error.textContent = failure.message; }
+    }) }, t('Send Chai Invite'));
+    return h('div.stack.l.chai-create-page',
+      h('a.btn.ghost', { href: '#/chai' }, t('Back to Chai Invites')),
+      h('div.chai-page-heading', h('div', h('h1', t('Plan a chai meet-up')),
+        h('p.muted', t('Choose one partner shop. We’ll invite a small group of eligible customers there; the shop is notified too.')))),
+      h('section.stack.chai-location-section', h('h2', t('1. Choose a shop')),
+        h('div.row.wrap', nearby, browseAll),
+        h('div.row.chai-shop-search', search, find), searchStatus, results, selected),
+      h('section.stack.chai-details-section', h('h2', t('2. Add meet-up details')),
+        h('div.g2', field('Time slot starts', start), field('Time slot ends', end)),
+        h('div.g2', field('Item', item), field('Pay type', pay)),
+        h('div.g2', field('Topic', topic), field('Note (optional)', note)),
+        h('p.small.muted', t('Your phone, photo and exact location are never shared with other customers.')),
+        reward, error,
+        sendButton));
+  }
+
+  function chaiStatusLabel(status) {
+    return t(({ open: 'Waiting for someone to accept', active: 'Matched', matched: 'Matched', completed: 'Meet-up confirmed',
+      expired: 'Expired', cancelled: 'Cancelled', no_show: 'Meet-up not completed' })[status] || status);
+  }
+
+  function chaiMatchCard(entry) {
+    const match = entry.match, request = entry.request;
+    return h('div.card.stack.chai-match-card',
+      h('div.row.between', h('div.grow', h('b', request.shop), h('div.small.muted', FX.fmtDT(request.time_slot_start))),
+        pill(chaiStatusLabel(match.status), match.status === 'completed' ? 'ok' : match.status === 'active' ? 'warn' : '')),
+      h('div.small', [t(request.item), t(request.topic), t(request.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+      h('a.btn.ghost', { href: '#/chai/' + match.id }, t(match.status === 'active' ? 'Open chat and confirm' : 'View meet-up')));
+  }
+
+  R.chai = async function (args) {
+    if (!S.user || !S.user.chai_enabled) return empty('Chai Invite is unavailable', 'This feature is turned off right now.');
+    if (S.user.chai_suspended) return h('div.stack.l', h('h1', t('Chai Invites')),
+      h('div.card.stack', h('h2', t('Access paused')),
+        h('p.banner.red', t('Your Chai Invite access is paused while reports are reviewed.')),
+        h('p.muted', t('You can still use the rest of OFFLet. Contact support if you think this is a mistake.')),
+        h('a.btn.ghost', { href: '/contact/' }, t('Contact support'))));
+    if (!S.user.dob || !S.user.phone_verified) return h('div.stack.l', h('h1', t('Chai Invites')),
+      h('div.card.stack', h('h2', t('Finish your Chai profile')),
+        h('p.muted', t('Add your date of birth and verify your phone before creating or accepting invites.')),
+        h('a.btn', { href: '#/account' }, t('Complete verification'))));
+    const raw = args && args[0] ? args[0] : '';
+    if (raw === 'new') return chaiRequestForm();
+    if (raw) {
+      const matchId = Number(raw.split('?')[0]);
+      if (Number.isInteger(matchId) && matchId > 0) return chaiMatchPage(matchId);
+    }
+    const [incoming, ownRequests, matches] = await Promise.all([
+      api('chai/invites/'), api('chai/requests/'), api('chai/matches/')
+    ]);
+    const inviteCards = incoming.map(entry => {
+      const request = entry.request;
+      return h('div.card.stack.chai-invite-card',
+        h('div.row.between', h('div.grow', h('b', request.shop), h('div.small.muted', FX.fmtDT(request.time_slot_start))),
+          pill(t('New invite'), 'info')),
+        h('div.small', [t(request.item), t(request.topic), t(request.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+        h('p.small.chai-reward-note', t('You both earn {n} bonus coins after the shop confirms the meet-up.', { n: request.bonus_coins || 0 })),
+        request.note ? h('p.small.muted', request.note) : null,
+        h('div.row.wrap',
+          h('button.btn', { onclick: async e => busy(e.currentTarget, async () => {
+            const result = await api('chai/requests/' + request.id + '/accept/', 'POST', {});
+            FX.go('chai/' + result.id);
+          }) }, t('Accept')),
+          h('button.btn.ghost', { onclick: async e => busy(e.currentTarget, async () => {
+            await api('chai/requests/' + request.id + '/decline/', 'POST', {});
+            await FX.render(true);
+          }) }, t('Decline'))));
+    });
+    const waiting = ownRequests.filter(row => row.status === 'open').map(row => {
+      const canWiden = Date.now() >= new Date(row.created_at).getTime() + 5 * 60000;
+      return h('div.card.stack.chai-request-card', h('div.row.between', h('div.grow', h('b', row.shop), h('div.small.muted', FX.fmtDT(row.time_slot_start))),
+        pill(chaiStatusLabel(row.status), 'warn')),
+        h('div.small', [t(row.item), t(row.topic), t(row.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+        row.invites_sent > 0
+          ? h('p.small.muted', t('{n} eligible customers invited. The shop was notified.', { n: row.invites_sent }))
+          : h('p.banner.warn.chai-no-recipients', t('No eligible customers were invited yet. The shop was notified. Invitees need a recent login, 18+ DOB and verified phone; shop locations enable nearby matching.')),
+        h('div.row.wrap',
+          canWiden && !row.match_anyone ? h('button.btn.ghost', { onclick: async e => busy(e.currentTarget, async () => {
+            await api('chai/requests/' + row.id + '/widen/', 'POST', {});
+            toast(t('Your invite is now open to anyone who matches their own preferences.'));
+            await FX.render(true);
+          }) }, t('Match with anyone')) : null,
+          h('button.btn.ghost', { onclick: async e => busy(e.currentTarget, async () => {
+            await api('chai/requests/' + row.id + '/cancel/', 'POST', {});
+            await FX.render(true);
+          }) }, t('Cancel'))));
+    });
+    const matchCards = matches.map(chaiMatchCard);
+    const views = {
+      invites: inviteCards.length ? h('div.stack', inviteCards) : empty('No invitations yet', 'Invites from partner shops will appear here.'),
+      meetups: matchCards.length ? h('div.stack', matchCards) : empty('No meet-ups yet', 'Accept an invite or start one from a partner shop.'),
+      requests: waiting.length ? h('div.stack', waiting) : h('div.stack', empty('No open requests', 'Choose a nearby partner shop or search your city to start a meet-up.'),
+        h('a.btn', { href: '#/chai/new' }, t('Create a Chai Invite')))
+    };
+    const categories = [
+      ['invites', 'Invites', incoming.length],
+      ['meetups', 'Meet-ups', matches.length],
+      ['requests', 'Requests', waiting.length]
+    ];
+    let active = sessionStorage.chai_view || (incoming.length ? 'invites' : matches.length ? 'meetups' : 'requests');
+    if (!views[active]) active = 'invites';
+    const tabBar = h('div.seg.chai-tabs', { role: 'tablist', 'aria-label': t('Chai Invite sections') });
+    const content = h('div.chai-view');
+    const draw = () => {
+      sessionStorage.chai_view = active;
+      tabBar.replaceChildren(...categories.map(([key, label, count]) => h('button', {
+        type: 'button', role: 'tab', 'aria-selected': String(active === key),
+        onclick: () => { active = key; draw(); }
+      }, t(label), h('span.chai-tab-count', count))));
+      content.replaceChildren(views[active]);
+    };
+    draw();
+    return h('div.stack.l.chai-page',
+      h('div.chai-page-heading', h('div', h('h1', t('Chai Invites')),
+        h('p.muted', t('Meet at a partner shop. Your phone and exact location stay private.'))),
+        h('a.btn', { href: '#/chai/new' }, t('Create a Chai Invite'))),
+      tabBar, content);
+  };
+
+  async function chaiMatchPage(matchId) {
+    const allMatches = await api('chai/matches/');
+    const entry = allMatches.find(row => row.match.id === matchId);
+    if (!entry) return empty('Meet-up not found', 'This meet-up is not available to your account.');
+    const { match, request } = entry;
+    let chat;
+    if (match.chat_open) {
+      try { chat = await api('chai/matches/' + matchId + '/messages/'); } catch { chat = null; }
+    }
+    if (chat) return chaiChat(matchId, match, request, chat);
+    const controls = [];
+    if (match.status === 'completed' && !match.friends) controls.push(h('button.btn', { onclick: async e => busy(e.currentTarget, async () => {
+      const result = await api('chai/matches/' + matchId + '/friend/', 'POST', {});
+      toast(t(result.friends ? 'You are both friends. Chat is open again.' : 'Friend request sent. Chat opens when they accept too.'));
+      await FX.render(true);
+    }) }, t(match.friend_requested ? 'Accept friend request' : 'Add as friend')));
+    return h('div.stack.l', h('a.btn.ghost', { href: '#/chai' }, t('Back to Chai Invites')),
+      h('div.card.stack.chai-status', h('div.row.between', h('div.grow', h('h1', t('Meet-up status')), h('div.muted', request.shop)),
+        pill(chaiStatusLabel(match.status), match.status === 'completed' ? 'ok' : match.status === 'active' ? 'warn' : '')),
+        match.other_user ? h('div.row.chai-person', h('span.chai-avatar', match.other_user.avatar), h('b', match.other_user.name),
+          match.other_user.trusted ? pill(t('Trusted chai regular'), 'ok') : null) : null,
+        h('div.small', [t(request.item), t(request.topic), t(request.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+        match.status === 'active' ? h('div.stack', h('p.muted', t('Meet at the shop during your agreed time slot. Each person scans the shop counter QR to confirm.')),
+          h('div.row.wrap', pill(match.requester_scanned ? t('Requester scanned') : t('Requester has not scanned'), match.requester_scanned ? 'ok' : 'warn'),
+            pill(match.accepter_scanned ? t('Guest scanned') : t('Guest has not scanned'), match.accepter_scanned ? 'ok' : 'warn')),
+          chaiScanControl(matchId, request.shop_code)) : null,
+        match.status === 'completed' ? h('p.banner.green', t('Both scans confirmed. Bonus coins were added to both shop wallets.')) : null,
+        controls));
+  }
+
+  function chaiScanControl(matchId, shopCode) {
+    const counterCode = inp({ inputmode: 'numeric', maxlength: 6, autocomplete: 'one-time-code', ph: '6-digit counter QR code' });
+    const fromQr = new URLSearchParams(location.search).get('c');
+    if (fromQr && /^\d{6}$/.test(fromQr)) counterCode.value = fromQr;
+    const status = h('p.small.muted');
+    return h('div.stack.chai-scan', field('Shop counter code', counterCode), status,
+      h('button.btn', { onclick: async e => busy(e.currentTarget, async () => {
+        const result = await api('chai/matches/' + matchId + '/scan/', 'POST', { counter_code: counterCode.value.trim() });
+        status.textContent = t(result.status === 'completed' ? 'Meet-up confirmed. Coins added.' : 'Scan confirmed. Waiting for the other person.');
+        await FX.render(true);
+      }) }, t('Confirm shop scan')));
+  }
+
+  function chaiChat(matchId, match, request, initial) {
+    const history = h('div.chai-messages', { 'aria-live': 'polite' });
+    const message = h('textarea', { maxlength: 200, rows: 2, placeholder: t('Write a short message') });
+    const drawMessages = rows => history.replaceChildren(...rows.map(row => h('div.chai-message' + (row.sender_id === S.user.id ? '.mine' : ''),
+      h('p', row.body), h('small', FX.fmtDT(row.created_at)))));
+    drawMessages(initial.messages);
+    const update = async () => {
+      if (!document.body.contains(history)) { clearInterval(polling); return; }
+      try { const latest = await api('chai/matches/' + matchId + '/messages/'); drawMessages(latest.messages); }
+      catch { clearInterval(polling); }
+    };
+    const polling = setInterval(update, 5000);
+    const send = async body => {
+      const cleanBody = (body || message.value).trim();
+      if (!cleanBody) return;
+      await api('chai/matches/' + matchId + '/messages/', 'POST', { body: cleanBody });
+      message.value = '';
+      await update();
+    };
+    const reportReason = h('textarea', { maxlength: 200, rows: 2, placeholder: t('Short reason for report') });
+    return h('div.stack.l', h('a.btn.ghost', { href: '#/chai' }, t('Back to Chai Invites')),
+      h('div.card.stack.chai-chat', h('div.row.between', h('div.row.chai-person', h('span.chai-avatar', match.other_user.avatar), h('div', h('b', match.other_user.name), h('div.small.muted', request.shop)),
+        match.other_user.trusted ? pill(t('Trusted chai regular'), 'ok') : null),
+        h('div.row',
+          h('button.btn.ghost.sm', { onclick: async () => {
+            if (await FX.confirmBox(t('Block this person? You will no longer be matched or chat.'), t('Block'), true)) {
+              await api('chai/matches/' + matchId + '/block/', 'POST', {});
+              FX.go('chai');
+            }
+          } }, t('Block')),
+          h('button.btn.ghost.sm', { onclick: () => modal(t('Report this person'), h('div.stack', field('Reason', reportReason), h('button.btn.danger', { onclick: async e => busy(e.currentTarget, async () => {
+            await api('chai/matches/' + matchId + '/report/', 'POST', { reason: reportReason.value });
+            toast(t('Report sent for review.'));
+            await FX.render(true);
+          }) }, t('Send report')))) }, t('Report')))),
+        h('div.small.muted', [t(request.item), t(request.topic), t(request.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+        history,
+        h('div.row.wrap.chai-quick', initial.quick_messages.map(text => h('button.btn.ghost.sm', { type: 'button', onclick: async () => send(text) }, t(text)))),
+        h('div.row.wrap', message, h('button.btn', { onclick: async e => busy(e.currentTarget, async () => send()) }, t('Send'))),
+        h('a.btn.ghost', { href: '#/chai/' + matchId }, t('Meet-up status'))));
   }
 
   /* ---------- booking ---------- */

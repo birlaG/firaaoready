@@ -733,16 +733,10 @@
   };
   FX.inbox = async function () {
     const list = h('div.notif-list', h('div.skel.block'));
-    const all = h('button.btn.ghost.sm', { hidden: true }, t('Mark all read'));
-    const summary = h('p.small.muted', t('Tap a notification to open it.'));
-    const sound = h('label.notif-sound', h('input#notificationSound', {
-      type: 'checkbox',
-      checked: notificationSoundEnabled,
-      'aria-label': t('Play a sound for new notifications'),
-      onchange: e => setNotificationSound(e.target.checked)
-    }), h('span', t('Sound')));
+    const all = h('button.btn.ghost.sm.notif-mark-all', { hidden: true, 'aria-label': t('Mark all notifications as read') }, t('Mark all read'));
+    const summary = h('p.small.muted.notif-summary', t('Tap a notification to open it.'));
     const m = modal(t('Notifications'), h('div.stack.notification-panel',
-      h('div.notification-toolbar', summary, sound, all), list), { cls: 'notifications' });
+      h('div.notification-toolbar', summary, all), list), { cls: 'notifications' });
     const dec = () => { S.unread = Math.max(0, (S.unread || 0) - 1); drawNav(); };
     try {
       const items = await api('notifications/');
@@ -772,6 +766,26 @@
                 row.setAttribute('aria-label', t('Read notification: {text}', { text: FX.tr(n.text) }));
                 const badge = row.querySelector('.pill');
                 if (badge) badge.remove();
+                const sections = [...list.querySelectorAll('.notif-section')];
+                const newSection = sections.find(section => section.querySelector('h3')?.textContent === t('New'));
+                let earlierSection = sections.find(section => section.querySelector('h3')?.textContent === t('Earlier'));
+                if (!earlierSection) {
+                  earlierSection = h('section.notif-section',
+                    h('div.notif-section-heading', h('h3', t('Earlier')), h('span.notif-section-count', '0')),
+                    h('div.notif-list'));
+                  list.appendChild(earlierSection);
+                }
+                row.remove();
+                earlierSection.querySelector('.notif-list').prepend(row);
+                if (newSection) {
+                  const remaining = newSection.querySelectorAll('.notif').length;
+                  const count = newSection.querySelector('.notif-section-count');
+                  if (count) count.textContent = String(remaining);
+                  if (!remaining) newSection.remove();
+                }
+                const earlierCount = earlierSection.querySelectorAll('.notif').length;
+                const earlierBadge = earlierSection.querySelector('.notif-section-count');
+                if (earlierBadge) earlierBadge.textContent = String(earlierCount);
                 dec();
                 summary.textContent = S.unread ? t('{n} unread notification(s)', { n: S.unread }) : t('You’re all caught up.');
                 all.hidden = !items.some(x => !x.read);
@@ -788,21 +802,43 @@
           n.link ? h('span.go', { 'aria-hidden': 'true' }, '›') : null));
         return row;
       };
-      list.replaceChildren(...(items.length ? items.map(rowFor) : [empty('No notifications yet', 'New updates for your shop will appear here.')]));
+      if (items.length) {
+        const unread = items.filter(n => !n.read);
+        const earlier = items.filter(n => n.read);
+        const groupFor = (title, rows) => h('section.notif-section',
+          h('div.notif-section-heading', h('h3', t(title)), h('span.notif-section-count', rows.length)),
+          h('div.notif-list', ...rows.map(rowFor)));
+        list.replaceChildren(
+          unread.length ? groupFor('New', unread) : null,
+          earlier.length ? groupFor('Earlier', earlier) : null,
+          !unread.length && !earlier.length ? empty('No notifications yet', 'New updates for your shop will appear here.') : null
+        );
+      } else {
+        list.replaceChildren(empty('No notifications yet', 'New updates for your shop will appear here.'));
+      }
       all.hidden = !items.some(n => !n.read);
       all.onclick = e => busy(e.target, async () => {
         await api('notifications/read/', 'POST', {});
         items.forEach(n => { n.read = true; });
         S.unread = 0;
         drawNav();
-        list.querySelectorAll('.notif').forEach((row, index) => {
+        list.querySelectorAll('.notif').forEach(row => {
           row.classList.remove('unread');
-          row.setAttribute('aria-label', t('Read notification: {text}', { text: FX.tr(items[index].text) }));
           const badge = row.querySelector('.pill');
           if (badge) badge.remove();
         });
+        list.querySelectorAll('.notif-section').forEach(section => {
+          if (section.querySelector('h3')?.textContent === t('New')) {
+            section.remove();
+            return;
+          }
+          const count = section.querySelector('.notif-section-count');
+          if (count) count.textContent = String(section.querySelectorAll('.notif').length);
+        });
         all.hidden = true;
         summary.textContent = t('You’re all caught up.');
+        const earlier = list.querySelector('.notif-section');
+        if (earlier) earlier.classList.add('is-all-read');
       });
     } catch (e) { list.replaceChildren(h('p.err', e.message)); }
     return m;
@@ -874,6 +910,11 @@
       node = await (fn || FX.routes[S.role][''])(args);
     } catch (e) { node = h('div.card', h('p.err', e.message), h('button.btn.ghost', { onclick: () => FX.render() }, t('Try again'))); }
     if (tk !== S.nav) return;
+    if (S.token && seg && node && node.classList) {
+      node.classList.add('app-screen');
+      node.classList.add('app-screen--' + S.role);
+      if (S.role === 'customer') node.classList.add('customer-screen');
+    }
     view.removeAttribute('aria-busy');
     if (!keepScroll && node && node.classList) node.classList.add('enter');
     view.replaceChildren(node);
@@ -959,7 +1000,14 @@
       await Promise.all(startupRequests);
     } catch (e) { /* shown by route */ }
     layout();
-    if (shopCode && S.role === 'customer' && !location.hash) { $('#view').replaceChildren(await FX.shopPage(shopCode)); return; }
+    if (shopCode && S.role === 'customer' && !location.hash) {
+      const shopNode = await FX.shopPage(shopCode);
+      if (shopNode && shopNode.classList) {
+        shopNode.classList.add('app-screen', 'app-screen--customer', 'customer-screen');
+      }
+      $('#view').replaceChildren(shopNode);
+      return;
+    }
     if (shopCode) { location.replace('/app/'); return; }
     await FX.render();
     poll();
@@ -1035,6 +1083,57 @@
     const recoveryStatus = h('p.small.muted', me.email_verified
       ? t('Verified recovery email: {email}', { email: me.email })
       : me.email ? t('Recovery email not verified yet.') : t('No verified recovery email.'));
+    const dob = inp({ type: 'date', value: me.dob || '', max: new Date().toISOString().slice(0, 10) });
+    const chaiGender = sel([['unspecified', t('Prefer not to say')], ['female', t('Female')], ['male', t('Male')], ['other', t('Other')]], me.gender || 'unspecified');
+    const chaiPreference = sel([['anyone', t('Anyone')], ['opposite', t('Opposite gender')], ['same', t('Same gender')], ['women_only', t('Women only')]], me.match_pref || 'anyone');
+    const phoneCode = inp({ inputmode: 'numeric', maxlength: 6, autocomplete: 'one-time-code', ph: '6-digit code' });
+    const chaiPhoneStatus = h('p.small.muted', me.phone_verified ? t('Phone number verified.') : t('Phone number not verified.'));
+    const section = (className, title, ...children) => h('section.card.stack.account-section.' + className, h('h3', t(title)), ...children);
+    const chaiProfileSection = S.role === 'customer' && me.chai_enabled ? section('account-section--chai', 'Chai Invite profile',
+      h('p.small.muted', t('Your gender and match preference are private and are never shown to other customers.')),
+      h('div.chai-profile-steps',
+        h('div.chai-profile-step', h('span.chai-step-number', '1'), h('span.grow', h('b', t('Age 18+')), h('small', t('Date of birth'))),
+          pill(me.dob ? t('Ready') : t('Needed'), me.dob ? 'ok' : 'warn')),
+        h('div.chai-profile-step', h('span.chai-step-number', '2'), h('span.grow', h('b', t('Phone')), h('small', t('Verified number'))),
+          pill(me.phone_verified ? t('Ready') : t('Needed'), me.phone_verified ? 'ok' : 'warn')),
+        h('div.chai-profile-step', h('span.chai-step-number', '3'), h('span.grow', h('b', t('Meet safely')), h('small', t('At a partner shop'))),
+          pill(t('Required'), 'info'))),
+      field('Date of birth', dob), field('Gender (optional)', chaiGender), field('Match preference', chaiPreference),
+      h('button.btn.ghost', { onclick: e => busy(e.currentTarget, async () => {
+        const updated = await api('me/profile/', 'PATCH', { dob: dob.value || null, gender: chaiGender.value, match_pref: chaiPreference.value });
+        Object.assign(me, updated);
+        S.user = null;
+        toast(t('Chai Invite settings saved.'));
+      }) }, t('Save Chai settings')),
+      chaiPhoneStatus,
+      !me.phone_verified ? h('div.stack.s',
+        h('button.btn.ghost', { onclick: e => busy(e.currentTarget, async () => {
+          const result = await api('chai/phone/otp/', 'POST', {});
+          if (result.dev_otp) {
+            phoneCode.value = result.dev_otp;
+            chaiPhoneStatus.textContent = t('Development code: {code}. Enter it below to verify.', { code: result.dev_otp });
+          } else {
+            chaiPhoneStatus.textContent = t('Code sent to your registered phone. Enter it below; valid for 10 minutes.');
+          }
+          phoneCode.focus();
+        }) }, t('Send verification code')),
+        field('Verification code', phoneCode),
+        h('button.btn', { onclick: e => busy(e.currentTarget, async () => {
+          await api('chai/phone/verify/', 'POST', { otp: phoneCode.value.trim() });
+          chaiPhoneStatus.textContent = t('Phone number verified.');
+          phoneCode.value = '';
+          me.phone_verified = true;
+          S.user = null;
+          toast(t('Phone number verified.'));
+        }) }, t('Verify phone number')),
+      ) : h('div.stack.s', h('p.small.muted', t('Trust score: {score}', { score: me.chai_trust_score })),
+        me.chai_successful_meetups >= 3 ? h('span.pill.ok', t('Trusted chai regular')) : null,
+        me.chai_suspended ? h('p.banner.red', t('Chai Invite access is paused while reports are reviewed.')) : null)) : null;
+    if (chaiProfileSection) {
+      chaiProfileSection.appendChild(h('div.row.wrap',
+        h('a.btn.ghost', { href: '#/chai' }, t(me.chai_suspended ? 'Chai Invite status' : 'Open Chai Invites')),
+        me.chai_suspended ? h('a.btn.ghost', { href: '/contact/' }, t('Contact support')) : null));
+    }
     const emailConfirm = h('div.stack.s', { hidden: true },
       field('Email verification code', recoveryCode),
       h('button.btn', { onclick: e => busy(e.target, async () => {
@@ -1050,15 +1149,18 @@
     const old = inp({ type: 'password', autocomplete: 'current-password' }), nw = inp({ type: 'password', autocomplete: 'new-password' });
     const photo = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async e => { const f = e.target.files[0]; if (!f) return; e.target.value = ''; const fd = new FormData(); fd.append('profile_image', f); try { await api('me/profile-image/', 'PATCH', fd); toast(t('Photo updated')); FX.render(true); } catch (x) { toast(x.message, true); } } });
     const designCard = me.is_superuser ? await designPicker() : null;
-    const section = (className, title, ...children) => h('section.card.stack.account-section.' + className, h('h3', t(title)), ...children);
-    return h('div.stack.l.account-page', h('h1', t('Account')),
-      designCard ? section('account-section--design', 'Global interface design', designCard) : null,
-      h('div.account-grid',
-        h('section.card.stack.account-section.account-section--profile',
-          h('div.account-identity', avatar(me.name, img), h('div.grow', h('b', me.name || t('Add your name')), h('div.muted.small', me.mobile)),
-            h('button.btn.ghost.sm', { onclick: () => photo.click() }, t('Change photo')), photo),
-          h('div.account-name-form', field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => { await api('me/profile/', 'PATCH', { name: name.value }); S.user = null; await FX.render(true); toast(t('Saved')); }) }, t('Save name')))),
-        section('account-section--recovery', 'Password recovery', h('p.small.muted', t('Add a verified email to receive password-reset codes when SMS is unavailable.')),
+    const profilePanel = section('account-section--profile', 'Profile',
+      h('div.account-identity', avatar(me.name, img), h('div.grow', h('b', me.name || t('Add your name')), h('div.muted.small', me.mobile)),
+        h('button.btn.ghost.sm', { onclick: () => photo.click() }, t('Change photo')), photo),
+      h('div.account-name-form', field('Name', name), h('button.btn', { onclick: e => busy(e.target, async () => {
+        await api('me/profile/', 'PATCH', { name: name.value });
+        S.user = null;
+        await FX.render(true);
+        toast(t('Saved'));
+      }) }, t('Save name'))));
+    const securityPanel = section('account-section--security', 'Sign-in & recovery',
+      h('div.stack.s', h('h4', t('Password recovery')),
+        h('p.small.muted', t('Add a verified email to receive password-reset codes when SMS is unavailable.')),
         field('Recovery email', recoveryEmail), recoveryStatus,
         h('button.btn.ghost', { onclick: e => busy(e.target, async () => {
           const result = await api('auth/email/request/', 'POST', { email: recoveryEmail.value.trim() });
@@ -1070,12 +1172,59 @@
           emailConfirm.hidden = false;
           toast(FX.tr(result.detail));
         }) }, t('Send verification code')), emailConfirm),
-        section('account-section--language', 'Language', h('div.seg', ['en', 'hi'].map(l => h('button', { 'aria-selected': String(FX.lang === l), onclick: () => { FX.setLang(l); FX.start(true); } }, l === 'en' ? 'English' : 'हिन्दी')))),
-        section('account-section--security', 'Change password', field('Current password', old), field('New password', nw), h('button.btn.ghost', { onclick: e => busy(e.target, async () => { await api('auth/change-password/', 'POST', { old: old.value, new: nw.value }); old.value = nw.value = ''; toast(t('Password changed.')); }) }, t('Update password'))),
-        hidden.length ? section('account-section--shops', 'Hidden shops', hidden.map(s => h('div.li', h('span.grow', s.business__name), h('button.btn.soft.sm', { onclick: async () => { await api('me/shops/' + s.business__shop_code + '/restore/', 'POST'); FX.render(true); } }, t('Restore'))))) : null,
-        section('account-section--danger', 'Your data', h('p.muted.small', t('You can delete your account and personal data at any time.')),
-        h('button.btn.danger', { onclick: async () => { if (await confirmBox(t('Delete your account permanently? This cannot be undone.'), t('Delete my account'), true)) { await api('me/', 'DELETE'); FX.signOut(); } } }, t('Delete my account'))),
-        h('button.btn.ghost.account-signout', { onclick: FX.signOut }, t('Log out'))));
+      h('div.stack.s.account-password', h('h4', t('Change password')),
+        field('Current password', old), field('New password', nw),
+        h('button.btn.ghost', { onclick: e => busy(e.target, async () => {
+          await api('auth/change-password/', 'POST', { old: old.value, new: nw.value });
+          old.value = nw.value = '';
+          toast(t('Password changed.'));
+        }) }, t('Update password'))));
+    const languagePanel = section('account-section--preferences', 'Preferences',
+      h('div.seg', ['en', 'hi'].map(l => h('button', {
+        'aria-selected': String(FX.lang === l),
+        onclick: () => { FX.setLang(l); FX.start(true); }
+      }, l === 'en' ? 'English' : 'हिन्दी'))));
+    const preferencesPanel = designCard ? h('div.stack.account-settings-stack', languagePanel, designCard) : languagePanel;
+    const privacyPanel = section('account-section--privacy', 'Privacy & data',
+      hidden.length ? h('div.stack.s.account-hidden-shops', h('h4', t('Hidden shops')), hidden.map(s => h('div.li',
+        h('span.grow', s.business__name),
+        h('button.btn.ghost.sm', { onclick: async () => {
+          await api('me/shops/' + s.business__shop_code + '/restore/', 'POST');
+          FX.render(true);
+        } }, t('Restore'))))) : null,
+      h('div.account-danger', h('h4', t('Delete account')),
+        h('p.muted.small', t('You can delete your account and personal data at any time.')),
+        h('button.btn.danger', { onclick: async () => {
+          if (await confirmBox(t('Delete your account permanently? This cannot be undone.'), t('Delete my account'), true)) {
+            await api('me/', 'DELETE');
+            FX.signOut();
+          }
+        } }, t('Delete my account'))),
+      h('button.btn.ghost.account-signout', { onclick: FX.signOut }, t('Log out')));
+    const panels = { profile: profilePanel, security: securityPanel, preferences: preferencesPanel, privacy: privacyPanel };
+    const tabs = [['profile', 'Profile']];
+    if (chaiProfileSection) {
+      tabs.push(['chai', 'Chai Invite']);
+      panels.chai = chaiProfileSection;
+    }
+    tabs.push(['security', 'Security'], ['preferences', 'Preferences'], ['privacy', 'Privacy']);
+    let active = 'profile';
+    const tabBar = h('div.seg.account-settings-tabs', { role: 'tablist', 'aria-label': t('Account sections') });
+    const panel = h('div.account-settings-panel');
+    const draw = () => {
+      tabBar.replaceChildren(...tabs.map(([key, label]) => h('button', {
+        type: 'button', role: 'tab', 'aria-selected': String(active === key),
+        onclick: () => { active = key; draw(); }
+      }, t(label))));
+      panel.replaceChildren(panels[active]);
+    };
+    draw();
+    const chaiShortcut = S.role === 'customer' && me.chai_enabled ? h('a.account-chai-link', { href: '#/chai' },
+      h('span', '🍵'), h('span', t(me.chai_suspended ? 'Chai access paused' : 'Open Chai Invites')), h('span', '→')) : null;
+    return h('div.stack.l.account-page',
+      h('div.account-page-heading', h('div', h('h1', t('Account')),
+        h('p.small.muted', t('Manage your profile, sign-in, preferences and privacy.'))), chaiShortcut),
+      tabBar, panel);
   };
 
   /* ---------------- shared: counter code screen ---------------- */

@@ -209,9 +209,12 @@ Run these commands from the repository directory:
 sudo install -m 644 deploy/offlet.service /etc/systemd/system/offlet.service
 sudo install -m 644 deploy/offlet-daily.service /etc/systemd/system/offlet-daily.service
 sudo install -m 644 deploy/offlet-daily.timer /etc/systemd/system/offlet-daily.timer
+sudo install -m 644 deploy/offlet-chai-expiry.service /etc/systemd/system/offlet-chai-expiry.service
+sudo install -m 644 deploy/offlet-chai-expiry.timer /etc/systemd/system/offlet-chai-expiry.timer
 sudo systemctl daemon-reload
 sudo systemctl enable --now offlet
 sudo systemctl enable --now offlet-daily.timer
+sudo systemctl enable --now offlet-chai-expiry.timer
 sudo systemctl status offlet --no-pager
 curl -fsS http://127.0.0.1:18080/healthz
 ```

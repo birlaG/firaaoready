@@ -1,0 +1,14 @@
+[Unit]
+Description=Expire OFFLet Chai Invites and process no-shows
+After=network.target postgresql.service
+Requires=postgresql.service
+
+[Service]
+Type=oneshot
+User=offlet
+Group=offlet
+SupplementaryGroups=www-data
+WorkingDirectory=/srv/offlet/offlet
+EnvironmentFile=/srv/offlet/offlet/.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/srv/offlet/offlet/venv/bin/python manage.py expire_chai

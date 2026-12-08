@@ -1,5 +1,6 @@
 from django.contrib import admin
 from django.http import FileResponse
+from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils.html import format_html
 import mimetypes
@@ -14,6 +15,72 @@ for m in (models.User, models.Business, models.Program, models.Task, models.Rewa
           models.CoinProgram, models.CoinReward, models.CoinAccount, models.CoinRedemption,
           models.CoinTransaction, models.ScratchCampaign, models.ScratchTicket):
     admin.site.register(m)
+
+for m in (models.ChaiRequest, models.ChaiRequestInvite, models.ChaiMatch, models.ChaiMessage,
+          models.ChaiBlock, models.ChaiFriend):
+    admin.site.register(m)
+
+
+@admin.register(models.ChaiInviteSettings)
+class ChaiInviteSettingsAdmin(admin.ModelAdmin):
+    list_display = ("bonus_coins", "daily_request_limit", "daily_accept_limit", "invite_pool_size",
+                    "invite_radius_km", "penalty_coins", "trust_penalty", "active_days", "updated_at")
+    readonly_fields = ("updated_at",)
+    change_list_template = "admin/chai_settings_changelist.html"
+
+    def get_urls(self):
+        return [path("stats/", self.admin_site.admin_view(self.stats_view), name="core_chai_stats")] + super().get_urls()
+
+    def stats_view(self, request):
+        request_count = models.ChaiRequest.objects.count()
+        match_count = models.ChaiMatch.objects.count()
+        completed_count = models.ChaiMatch.objects.filter(status="completed").count()
+        context = {
+            **self.admin_site.each_context(request),
+            "title": "Chai Invite stats",
+            "request_count": request_count,
+            "match_count": match_count,
+            "completed_count": completed_count,
+            "completion_rate": round(completed_count * 100 / match_count, 1) if match_count else 0,
+            "suspended_users": models.User.objects.filter(chai_suspended=True).order_by("first_name", "id"),
+        }
+        return TemplateResponse(request, "admin/chai_stats.html", context)
+
+    def has_module_permission(self, request):
+        return request.user.is_superuser
+
+    def has_view_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_add_permission(self, request):
+        return request.user.is_superuser and not models.ChaiInviteSettings.objects.exists()
+
+    def has_change_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(models.ChaiReport)
+class ChaiReportAdmin(admin.ModelAdmin):
+    list_display = ("created_at", "reporter", "reported_user", "reported_suspended", "match", "reason")
+    list_filter = ("created_at", "reported_user__chai_suspended")
+    search_fields = ("reporter__username", "reported_user__username", "reported_user__first_name", "reason")
+    readonly_fields = ("match", "reporter", "reported_user", "reason", "created_at")
+    actions = ("suspend_reported", "restore_reported")
+
+    @admin.display(boolean=True, description="Suspended")
+    def reported_suspended(self, report):
+        return report.reported_user.chai_suspended
+
+    @admin.action(description="Suspend reported users from Chai Invite")
+    def suspend_reported(self, request, queryset):
+        models.User.objects.filter(pk__in=queryset.values("reported_user_id")).update(chai_suspended=True)
+
+    @admin.action(description="Restore reported users' Chai Invite access")
+    def restore_reported(self, request, queryset):
+        models.User.objects.filter(pk__in=queryset.values("reported_user_id")).update(chai_suspended=False)
 
 
 @admin.register(models.Payment)

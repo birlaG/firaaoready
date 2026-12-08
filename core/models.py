@@ -40,9 +40,19 @@ def _banner_image_path(instance, filename):
 
 class User(AbstractUser):  # username == mobile number
     ROLES = [("owner", "owner"), ("staff", "staff"), ("customer", "customer"), ("vendor", "vendor")]
+    GENDERS = [("male", "Male"), ("female", "Female"), ("other", "Other"),
+               ("unspecified", "Prefer not to say")]
+    MATCH_PREFERENCES = [("anyone", "Anyone"), ("opposite", "Opposite gender"),
+                         ("same", "Same gender"), ("women_only", "Women only")]
     role = models.CharField(max_length=10, choices=ROLES, default="customer")
     profile_image = models.ImageField(upload_to=_profile_image_path, blank=True)
     email_verified = models.BooleanField(default=False)
+    phone_verified = models.BooleanField(default=False)
+    dob = models.DateField(null=True, blank=True)
+    gender = models.CharField(max_length=12, choices=GENDERS, default="unspecified")
+    match_pref = models.CharField(max_length=12, choices=MATCH_PREFERENCES, default="anyone")
+    chai_trust_score = models.PositiveSmallIntegerField(default=100)
+    chai_suspended = models.BooleanField(default=False)
 
 
 class Business(models.Model):
@@ -556,7 +566,8 @@ Subscription.add_to_class("rzp_autorenew_active", models.BooleanField(default=Fa
 
 
 class OtpCode(models.Model):
-    PURPOSES = [("password_reset", "Password reset"), ("email_verify", "Recovery email verification")]
+    PURPOSES = [("password_reset", "Password reset"), ("email_verify", "Recovery email verification"),
+                ("phone_verify", "Phone verification")]
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     code_hash = models.CharField(max_length=64)
     purpose = models.CharField(max_length=20, choices=PURPOSES, default="password_reset")
@@ -564,6 +575,115 @@ class OtpCode(models.Model):
     expires = models.DateTimeField()
     attempts = models.PositiveSmallIntegerField(default=0)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ChaiInviteSettings(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    bonus_coins = models.PositiveIntegerField(default=20)
+    daily_request_limit = models.PositiveSmallIntegerField(default=3)
+    daily_accept_limit = models.PositiveSmallIntegerField(default=3)
+    invite_pool_size = models.PositiveSmallIntegerField(default=8)
+    invite_radius_km = models.PositiveSmallIntegerField(default=5)
+    penalty_coins = models.PositiveIntegerField(default=5)
+    trust_penalty = models.PositiveSmallIntegerField(default=5)
+    active_days = models.PositiveSmallIntegerField(default=30)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class ChaiRequest(models.Model):
+    STATUSES = [("open", "Open"), ("matched", "Matched"), ("completed", "Completed"),
+                ("expired", "Expired"), ("cancelled", "Cancelled")]
+    ITEMS = [("tea", "Tea"), ("coffee", "Coffee"), ("other", "Other")]
+    PAY_TYPES = [("split", "Split"), ("treat", "I will treat")]
+    requester = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_requests")
+    shop = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="chai_requests")
+    time_slot_start = models.DateTimeField()
+    time_slot_end = models.DateTimeField()
+    item = models.CharField(max_length=10, choices=ITEMS)
+    pay_type = models.CharField(max_length=10, choices=PAY_TYPES)
+    topic = models.CharField(max_length=40)
+    note = models.CharField(max_length=100, blank=True)
+    status = models.CharField(max_length=10, choices=STATUSES, default="open", db_index=True)
+    match_anyone = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        ordering = ("-created_at", "-id")
+        indexes = [models.Index(fields=("shop", "status", "expires_at"))]
+
+
+class ChaiRequestInvite(models.Model):
+    STATUSES = [("sent", "Sent"), ("seen", "Seen"), ("accepted", "Accepted"),
+                ("declined", "Declined"), ("expired", "Expired")]
+    request = models.ForeignKey(ChaiRequest, on_delete=models.CASCADE, related_name="invites")
+    invited_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_invites")
+    status = models.CharField(max_length=10, choices=STATUSES, default="sent")
+    created_at = models.DateTimeField(auto_now_add=True)
+    seen_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("request", "invited_user"), name="one_chai_invite_per_user")]
+
+
+class ChaiMatch(models.Model):
+    STATUSES = [("active", "Active"), ("completed", "Completed"), ("no_show", "No-show"),
+                ("cancelled", "Cancelled")]
+    request = models.OneToOneField(ChaiRequest, on_delete=models.CASCADE, related_name="match")
+    accepter = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_matches_accepted")
+    requester_scanned_at = models.DateTimeField(null=True, blank=True)
+    accepter_scanned_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    coins_awarded = models.PositiveIntegerField(default=0)
+    status = models.CharField(max_length=10, choices=STATUSES, default="active")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class ChaiMessage(models.Model):
+    match = models.ForeignKey(ChaiMatch, on_delete=models.CASCADE, related_name="messages")
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_messages")
+    body = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ("created_at", "id")
+
+
+class ChaiReport(models.Model):
+    match = models.ForeignKey(ChaiMatch, on_delete=models.CASCADE, related_name="reports")
+    reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_reports_filed")
+    reported_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_reports_received")
+    reason = models.CharField(max_length=200)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("match", "reporter"), name="one_chai_report_per_match_user")]
+
+
+class ChaiBlock(models.Model):
+    blocker = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_blocks_made")
+    blocked_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_blocks_received")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("blocker", "blocked_user"), name="one_chai_block_per_pair"),
+            models.CheckConstraint(condition=~models.Q(blocker=models.F("blocked_user")), name="chai_block_not_self"),
+        ]
+
+
+class ChaiFriend(models.Model):
+    user_a = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_friendships_a")
+    user_b = models.ForeignKey(User, on_delete=models.CASCADE, related_name="chai_friendships_b")
+    accepted_a = models.BooleanField(default=False)
+    accepted_b = models.BooleanField(default=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("user_a", "user_b"), name="one_chai_friendship_per_pair"),
+            models.CheckConstraint(condition=models.Q(user_a__lt=models.F("user_b")), name="chai_friend_ordered_pair"),
+        ]
 
 
 User.add_to_class("consent_at", models.DateTimeField(null=True, blank=True))  # when Terms/Privacy were accepted

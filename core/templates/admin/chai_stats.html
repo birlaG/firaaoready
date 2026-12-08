@@ -1,0 +1,29 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<div id="content-main">
+  <h1>Chai Invite stats</h1>
+  <table>
+    <tbody>
+      <tr><th scope="row">Requests</th><td>{{ request_count }}</td></tr>
+      <tr><th scope="row">Matches</th><td>{{ match_count }}</td></tr>
+      <tr><th scope="row">Completed</th><td>{{ completed_count }}</td></tr>
+      <tr><th scope="row">Completion rate</th><td>{{ completion_rate }}%</td></tr>
+    </tbody>
+  </table>
+  <h2>Suspended users</h2>
+  {% if suspended_users %}
+  <table>
+    <thead><tr><th>Name</th><th>Mobile</th><th>Admin</th></tr></thead>
+    <tbody>
+      {% for user in suspended_users %}
+      <tr>
+        <td>{{ user.first_name|default:"Customer" }}</td>
+        <td>{{ user.username }}</td>
+        <td><a href="{% url 'admin:core_user_change' user.pk %}">Review account</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p>No suspended users.</p>{% endif %}
+</div>
+{% endblock %}
