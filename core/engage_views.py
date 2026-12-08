@@ -1016,6 +1016,8 @@ def social_follow_claim(request, code):
     profile = get_object_or_404(
         CustomerProfile.objects.select_for_update(), user=user, business=biz, status="active",
     )
+    if SocialFollowClaim.objects.filter(profile=profile, status="approved").exists():
+        raise ValidationError("You have already received this shop's social follow reward.")
     if not any(getattr(biz, field) for field in (
         "instagram_url", "facebook_url", "youtube_url", "tiktok_url", "x_url",
     )):

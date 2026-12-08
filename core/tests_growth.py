@@ -18,7 +18,7 @@ from rest_framework.test import APITestCase
 
 from . import engage
 from .models import (Booking, Boost, Business, CoinProgram, CustomerProfile, Feedback, Notification, PurchaseEntry, Reward,
-                     RewardGrant, ShopOffer, ShopOfferItem, TaskProgress, User)
+                     RewardGrant, ShopOffer, ShopOfferItem, SocialFollowClaim, TaskProgress, User)
 
 
 class GrowthBase(APITestCase):
@@ -764,6 +764,19 @@ class WalletBlueprintBrandingTests(GrowthBase):
         self.client.credentials(HTTP_AUTHORIZATION=customer_token)
         status = self.client.get(f"/api/me/shop/{self.code}/").data["social_follow_claim"]["status"]
         self.assertEqual(status, "approved")
+        self.as_owner()
+        disabled = self.client.put(perks_url, {"social": None}, format="json")
+        self.assertEqual(disabled.status_code, 200, disabled.data)
+        self.client.credentials(HTTP_AUTHORIZATION=customer_token)
+        repeat_while_disabled = self.client.post(f"/api/b/{self.code}/social-follow/claim/", {}, format="json")
+        self.assertEqual(repeat_while_disabled.status_code, 400)
+        self.assertIn("already received", str(repeat_while_disabled.data).lower())
+        self.as_owner()
+        reenabled = self.client.put(perks_url, {
+            "social": {"title": "Free chai again", "type": "free_item", "value": 0, "expiry_days": 14},
+        }, format="json")
+        self.assertEqual(reenabled.status_code, 200, reenabled.data)
+        self.client.credentials(HTTP_AUTHORIZATION=customer_token)
         self.assertEqual(self.client.post(f"/api/b/{self.code}/social-follow/claim/", {}, format="json").status_code, 400)
 
     def test_logout_invalidates_the_token(self):
