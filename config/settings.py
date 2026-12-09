@@ -2,6 +2,20 @@ import os
 import sys
 from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Load local development values without a third-party dependency.
+# Production deployments continue to use process/systemd EnvironmentFile values.
+_env_file = BASE_DIR / ".env"
+if _env_file.exists():
+    for _line in _env_file.read_text(encoding="utf-8").splitlines():
+        _line = _line.strip()
+        if not _line or _line.startswith("#") or "=" not in _line:
+            continue
+        _key, _value = _line.split("=", 1)
+        _key = _key.strip()
+        _value = _value.strip().strip('"').strip("'")
+        os.environ.setdefault(_key, _value)
+
 env = os.environ.get
 SECRET_KEY = env("SECRET_KEY", "dev-only-change-me")
 DEBUG = env("DEBUG", "0") == "1"  # safe default: production. Local dev: DEBUG=1
