@@ -73,6 +73,25 @@ class ChaiInviteTests(APITestCase):
         self.assertEqual(response.data["bonus_coins"], 25)
         self.assertEqual(response.data["invites_sent"], 1)
         self.assertTrue(Notification.objects.filter(user=self.owner, text__contains="Chai Invite request from Customer").exists())
+        self.assertTrue(Notification.objects.filter(user=self.owner, text__contains="Chai Invite request from Customer",
+                                                    link="/app/#/chai").exists())
+
+    def test_shop_inbox_lists_its_requests_and_rejects_other_shops(self):
+        requester, _ = self.make_customer("9100000027")
+        chai_request = self.create_request(requester)
+
+        self.client.force_authenticate(self.owner)
+        response = self.client.get(f"/api/b/{self.shop.shop_code}/chai/requests/")
+        self.assertEqual(response.status_code, 200, response.data)
+        self.assertEqual(len(response.data), 1)
+        self.assertEqual(response.data[0]["id"], chai_request.id)
+        self.assertEqual(response.data[0]["customer"], "Customer")
+        self.assertEqual(response.data[0]["invites_sent"], 0)
+
+        other_owner = User.objects.create_user(username="9100000028", password="password1", role="owner")
+        other_shop = Business.objects.create(owner=other_owner, name="Other shop", shop_code="other1")
+        forbidden = self.client.get(f"/api/b/{other_shop.shop_code}/chai/requests/")
+        self.assertEqual(forbidden.status_code, 403)
 
     def test_nearby_partner_shop_customer_is_invited_and_joins_only_after_accepting(self):
         self.shop.lat, self.shop.lng = 23.2000, 77.4000

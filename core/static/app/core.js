@@ -648,11 +648,13 @@
     staff: [['', 'Queue', 'check'], ['bookings', 'Bookings', 'cal'], ['counter', 'Counter code', 'scan'], ['account', 'Account', 'user']],
     vendor: [['', 'Dashboard', 'home'], ['kit', 'Marketing kit', 'mega'], ['statements', 'Earnings', 'card'], ['account', 'Account', 'user']],
     owner: [['', 'Today', 'home'], ['customers', 'Customers', 'users'], ['rewards', 'Rewards', 'gift'], ['campaigns', 'Offers', 'mega'],
-      ['bookings', 'Bookings', 'cal'], ['spin', 'Spin & Win', 'pie'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card'], ['account', 'Account', 'user']]
+      ['bookings', 'Bookings', 'cal'], ['spin', 'Spin & Win', 'pie'], ['chai', 'Chai Invites', 'shop'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card'], ['account', 'Account', 'user']]
   };
   function navItems() {
     let items = NAV[S.role] || [];
+    if (S.role === 'staff' && S.user && S.user.chai_enabled) items = [...items.slice(0, 2), ['chai', 'Chai Invites', 'shop'], ...items.slice(2)];
     if (S.role === 'owner' && S.biz && !S.biz.bookings_enabled) items = items.filter(i => i[0] !== 'bookings');
+    if ((S.role === 'owner' || S.role === 'staff') && !(S.user && S.user.chai_enabled)) items = items.filter(i => i[0] !== 'chai');
     return items;
   }
   const curPath = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || '');

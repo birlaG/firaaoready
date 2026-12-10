@@ -325,7 +325,9 @@
           FX.markNotificationsReadForTopic('redemption');
         }
       }],
-        ['👥', 'Customers', '#/customers'], ['🎁', 'Rewards', '#/rewards'], ['🎡', 'Spin & Win', '#/spin'], ['📣', 'Offers', '#/campaigns'], ['📊', 'Insights', '#/insights'], ['🖨️', 'QR card', '#/shop'], ['💰', 'Refer & Earn', '#/refer'], ['🔔', 'Alerts', FX.inbox, S.unread || null]]),
+        ['👥', 'Customers', '#/customers'], ['🎁', 'Rewards', '#/rewards'],
+        ...(S.user && S.user.chai_enabled ? [['🍵', 'Chai Invites', '#/chai']] : []),
+        ['🎡', 'Spin & Win', '#/spin'], ['📣', 'Offers', '#/campaigns'], ['📊', 'Insights', '#/insights'], ['🖨️', 'QR card', '#/shop'], ['💰', 'Refer & Earn', '#/refer'], ['🔔', 'Alerts', FX.inbox, S.unread || null]]),
       h('div.card.stack.approval-panel', h('div.approval-panel-heading', h('div', h('h3', t('Purchase approvals')), h('p.small.muted', t('Check each visit and approve or decline it.'))), pend.length ? pill(pend.length, 'warn') : null),
         pend.length ? h('div.approval-list', pend.map(e => queueRow(e, refresh))) : empty('All caught up', 'New purchases from customers show up here.')),
       reqs.length || todays.length ? h('div.card', h('h3', t('Bookings')), bookingQueue(reqs.concat(todays), refresh)) : null,
@@ -338,6 +340,24 @@
       ins.tips.length ? h('div.stack', ins.tips.map(x => { const [msg, label, fn] = TIPS[x.key](x); return h('div.card.row', h('span', { style: 'font-size:calc(22px * var(--font-scale, .8))' }, '💡'), h('p.grow', msg), h('button.btn.soft.sm', { onclick: fn }, label)); })) : null,
       recent.length ? h('div.card', h('h3', t('Recently approved')), recent.slice(0, 5).map(e => h('div.li', FX.avatar(e.customer, e.customer_image_url), h('div.grow', h('b', e.customer || t('Customer')), h('div.small.muted', e.task_title + ' · ' + FX.ago(e.reviewed_at || e.created_at))),
         h('button.btn.ghost.sm', { onclick: async b => { if (await confirmBox(t('Undo this approval?'), t('Undo'), true)) busy(b.target, async () => { await api('entries/' + e.id + '/reverse/', 'POST'); refresh(); }); } }, t('Undo'))))) : null);
+  };
+  R.chai = FX.routes.staff.chai = async function () {
+    const requests = await api('b/' + code() + '/chai/requests/');
+    const rows = requests.map(request => {
+      const state = request.status === 'matched' ? 'Matched' : request.status === 'completed' ? 'Completed' :
+        request.status === 'expired' ? 'Expired' : request.status === 'cancelled' ? 'Cancelled' : 'Open';
+      const invited = Number(request.invites_sent || 0);
+      return h('article.card.stack',
+        h('div.row.between.wrap', h('div.grow', h('h3', request.customer), h('small.muted', FX.fmtDT(request.time_slot_start))),
+          pill(t(state), state === 'completed' ? 'ok' : state === 'open' ? 'warn' : '')),
+        h('p.small', [t(request.item), t(request.topic), t(request.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+        request.note ? h('p.small.muted', request.note) : null,
+        invited ? h('p.small.muted', t('{n} eligible customers invited.', { n: invited })) :
+          h('div.banner.warn', t('No customers met the invite requirements. Invitees need an 18+ date of birth, verified phone, recent app activity, compatible preferences, and no active Chai match. Shop location can limit nearby matching.')));
+    });
+    return h('div.stack.l', h('div.hd', h('div', h('h1', t('Chai Invites')), h('p.muted', S.biz.name)),
+      h('a.btn.ghost', { href: '#/shop' }, t('Shop settings'))),
+      requests.length ? h('div.stack', rows) : empty('No Chai requests yet', 'Customer requests for this shop will appear here.'));
   };
   /* staff: same queue, nothing else */
   FX.routes.staff[''] = async function () {

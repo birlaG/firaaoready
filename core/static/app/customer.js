@@ -1042,7 +1042,7 @@
         const count = Number(created.invites_sent || 0);
         toast(count
           ? t('Request sent. The shop was notified and {n} customers were invited.', { n: count })
-          : t('Request sent to the shop, but no eligible customers were available to invite yet. Check phone verification, age and shop location.'), !count);
+          : t('Request sent to the shop, but no customers met the 18+ age, verified-phone, recent-activity, matching-preference and shop-location requirements.'), !count);
         FX.go('chai');
       } catch (failure) { error.textContent = failure.message; }
     }) }, t('Send Chai Invite'));
@@ -1121,7 +1121,7 @@
         h('div.small', [t(row.item), t(row.topic), t(row.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
         row.invites_sent > 0
           ? h('p.small.muted', t('{n} eligible customers invited. The shop was notified.', { n: row.invites_sent }))
-          : h('p.banner.warn.chai-no-recipients', t('No eligible customers were invited yet. The shop was notified. Invitees need a recent login, 18+ DOB and verified phone; shop locations enable nearby matching.')),
+          : h('p.banner.warn.chai-no-recipients', t('No eligible customers were invited yet. The shop was notified. Invitees need an 18+ date of birth, verified phone, recent app activity, compatible preferences and no active Chai match; shop location can limit nearby matching.')),
         h('div.row.wrap',
           canWiden && !row.match_anyone ? h('button.btn.ghost', { onclick: async e => busy(e.currentTarget, async () => {
             await api('chai/requests/' + row.id + '/widen/', 'POST', {});

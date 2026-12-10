@@ -84,6 +84,7 @@ urlpatterns = [
     path("blueprints/", ev.blueprint_list), path("b/<str:code>/blueprint/", ev.blueprint_apply),
     path("b/<str:code>/services/", ev.services_), path("services/<int:pk>/", ev.service_detail),
     path("b/<str:code>/bookings/", ev.bookings), path("bookings/<int:pk>/action/", ev.booking_action),
+    path("b/<str:code>/chai/requests/", chai.shop_requests),
     path("chai/phone/otp/", chai.phone_otp), path("chai/phone/verify/", chai.phone_verify),
     path("chai/requests/", chai.requests), path("chai/requests/<int:pk>/", chai.request_detail),
     path("chai/requests/<int:pk>/accept/", chai.accept), path("chai/requests/<int:pk>/decline/", chai.decline),

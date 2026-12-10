@@ -21,7 +21,7 @@ from rest_framework.throttling import UserRateThrottle
 from . import counter, engage
 from .models import (Business, ChaiBlock, ChaiFriend, ChaiInviteSettings, ChaiMatch, ChaiMessage,
                      ChaiReport, ChaiRequest, ChaiRequestInvite, CoinAccount, CoinTransaction,
-                     CustomerProfile, OtpCode, PurchaseEntry, StaffMember, User)
+                     CustomerProfile, OtpCode, PurchaseEntry, StaffMember, User, can_manage)
 from .notify import notify, push
 
 QUICK_MESSAGES = ("On my way", "Reached", "Running 5 min late")
@@ -49,7 +49,7 @@ def _notify_shop(shop, text):
     recipients = [shop.owner]
     recipients.extend(User.objects.filter(staff_of__business=shop))
     for recipient in {user.pk: user for user in recipients}.values():
-        push(recipient, text, link="/app/")
+        push(recipient, text, link="/app/#/chai")
 
 
 def _adult(user):
@@ -385,6 +385,27 @@ def requests(request):
         return Response(_request_data(chai_request, include_match=True), status=HTTP_201_CREATED)
     rows = ChaiRequest.objects.filter(requester=request.user).select_related("shop").prefetch_related("match")[:50]
     return Response([_request_data(row, include_match=True) for row in rows])
+
+
+@api_view(["GET"])
+@throttle_classes([ChaiThrottle])
+def shop_requests(request, code):
+    if not settings.CHAI_INVITE_ENABLED:
+        raise NotFound("Chai Invite is not available.")
+    if request.user.role not in ("owner", "staff"):
+        raise PermissionDenied("Shop account required.")
+    shop = get_object_or_404(Business, shop_code=code)
+    if not can_manage(request.user, shop):
+        raise PermissionDenied("You cannot manage this shop.")
+    rows = ChaiRequest.objects.filter(shop=shop).select_related("requester", "match").order_by("-created_at")[:50]
+    result = []
+    for row in rows:
+        data = _request_data(row)
+        data["customer"] = row.requester.first_name.split()[0] if row.requester.first_name.strip() else "Customer"
+        match = getattr(row, "match", None)
+        data["match_status"] = match.status if match else None
+        result.append(data)
+    return Response(result)
 
 
 @api_view(["GET"])
