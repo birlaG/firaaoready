@@ -2014,3 +2014,76 @@ dialog.notifications>.in>.hd h2{font-size:20px}
   .notif-text{font-size:12.5px}
   .notif-time{font-size:10.5px}
 }
+
+/* ---- v3 professional social-app baseline ---- */
+:root{
+  --ink:#1f1d29;--ink2:#565365;--mute:#777487;--line:#e7e5ec;
+  --bg:#f7f7f9;--card:#fff;--r1:8px;--r2:12px;--r3:16px;
+  --sh1:0 1px 3px rgba(31,29,41,.05);--sh2:0 4px 14px rgba(31,29,41,.07);--sh3:0 12px 30px rgba(31,29,41,.12);
+}
+body{font-family:"Noto Sans Devanagari","Hind",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;letter-spacing:0}
+.app{background:var(--bg)}
+.app #view,.page{width:min(100%,1040px)}
+.app #view{min-height:calc(100dvh - 58px)}
+.side{width:236px;background:rgba(255,255,255,.98);border-right:1px solid var(--line)}
+.side .nav{min-height:46px;margin:1px 0;border-radius:8px;font-weight:650}
+.side .nav svg{width:21px;height:21px}
+.side .nav[aria-current=page]{background:var(--brand-s);color:var(--brand-d);box-shadow:inset 3px 0 var(--brand)}
+.top{height:58px;min-height:58px;background:rgba(255,255,255,.96);backdrop-filter:saturate(180%) blur(14px);border-bottom:1px solid var(--line)}
+.top .iconbtn{box-shadow:none}
+.app-screen{animation:app-screen-enter .22s ease-out both}
+.app-screen>h1,.app-screen>.hd h1,.app-screen>.reward-home-head h1,.app-screen>.reward-subhead h1{font-size:calc(26px * var(--font-scale,1));letter-spacing:0}
+.app-screen>h1,.app-screen>.hd{margin-bottom:14px}
+.app-screen .hd h2,.app-screen h2{letter-spacing:0}
+.app-screen .card,.app-screen .section>.card,.app-screen .kpi,.app-screen .task,.app-screen .approval-card,.app-screen .redemption-approval-section,.app-screen .plan{border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(31,29,41,.04);background:#fff}
+.app-screen .card,.app-screen .kpi,.app-screen .task,.app-screen .approval-card,.app-screen .redemption-approval-section{padding:14px}
+.app-screen .li{min-height:52px;padding:10px 12px;border-bottom:1px solid #f0eff3;border-radius:0}
+.app-screen .li:last-child{border-bottom:0}
+.app-screen .li.click{border:1px solid var(--line);border-radius:10px;margin:4px 0}
+.app-screen .btn{min-height:42px;border-radius:8px;font-size:calc(13.5px * var(--font-scale,1));font-weight:750;letter-spacing:0}
+.app-screen .btn.sm{min-height:36px;padding:5px 10px;font-size:calc(12.5px * var(--font-scale,1))}
+.app-screen .btn.lg{min-height:48px}
+.app-screen input,.app-screen select,.app-screen textarea{border-radius:8px;border:1px solid #dcd9e4;background:#fff;font-size:calc(14px * var(--font-scale,1))}
+.app-screen input:focus,.app-screen select:focus,.app-screen textarea:focus{border-color:var(--brand);box-shadow:0 0 0 3px color-mix(in srgb,var(--brand) 12%,transparent)}
+.app-screen .seg{border:1px solid var(--line);border-radius:10px;background:#f7f7f9;padding:3px}
+.app-screen .seg button{min-height:40px;border-radius:7px;font-weight:700}
+.app-screen .seg button[aria-selected=true]{background:#fff;box-shadow:0 1px 5px rgba(31,29,41,.10);color:var(--brand-d)}
+.app-screen .chip,.app-screen .pill{border-radius:999px;letter-spacing:0}
+.app-screen .shophead{border:1px solid var(--line);border-radius:12px;box-shadow:0 1px 3px rgba(31,29,41,.05)}
+.app-screen dialog,.app-screen dialog.sheet,.app-screen dialog.drawer{border-radius:12px}
+.app-screen dialog{animation:dialog-enter .18s ease-out both}
+.app-screen .empty{min-height:180px;border:1px dashed #dedce5;border-radius:12px;background:#fff}
+.app-screen .empty .empty-art{box-shadow:none;border-radius:12px}
+.app-screen .tile,.app-screen .reward-tile,.app-screen .shopcard{border-radius:12px!important}
+.app-screen .reward-tile{box-shadow:0 1px 3px rgba(31,29,41,.05)!important}
+.app-screen .reward-tile:hover{border-color:color-mix(in srgb,var(--brand) 28%,var(--line));transform:translateY(-2px)}
+.app-screen .kpi{box-shadow:none}
+.app-screen .kpi .v{color:var(--brand-d);-webkit-text-fill-color:currentColor}
+.app-screen .toasts{bottom:calc(var(--tabs) + 14px + env(safe-area-inset-bottom))}
+@keyframes app-screen-enter{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes dialog-enter{from{opacity:.4;transform:translateY(8px) scale(.985)}to{opacity:1;transform:none}}
+@media(max-width:860px){
+  .app #view,.page{width:100%;max-width:760px;padding:14px 12px calc(var(--tabs) + 22px + env(safe-area-inset-bottom))}
+  .top{height:58px;min-height:58px;padding:8px 12px}
+  .top .logo{font-size:18px}
+  .tabs{height:calc(64px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:rgba(255,255,255,.97);backdrop-filter:saturate(180%) blur(14px)}
+  .tabs .nav{height:64px;gap:3px;padding:5px 2px;color:var(--mute);font-size:calc(11px * var(--font-scale,1));font-weight:700}
+  .tabs .nav svg{width:23px;height:23px}
+  .tabs .nav[aria-current=page]{background:none!important;box-shadow:none!important;color:var(--brand-d)}
+  .tabs .nav[aria-current=page] svg{stroke:var(--brand);stroke-width:2.2;transform:none}
+  .tabs .nav[aria-current=page]::before{display:none}
+  .tabs .scan-action{transform:translateY(-8px)}
+  .tabs .scan-bubble{width:50px;height:50px;border:5px solid #fff;box-shadow:0 8px 20px rgba(31,29,41,.16)}
+  .app-screen{gap:10px}
+  .app-screen>h1,.app-screen>.hd h1,.app-screen>.reward-home-head h1,.app-screen>.reward-subhead h1{font-size:calc(22px * var(--font-scale,1))}
+  .app-screen .card,.app-screen .kpi,.app-screen .task,.app-screen .approval-card,.app-screen .redemption-approval-section{padding:12px;border-radius:10px}
+  .app-screen .li{min-height:50px;padding:9px 10px}
+  .app-screen .btn{min-height:44px}
+  .app-screen .btn.sm{min-height:38px}
+  .app-screen .seg button{min-height:42px}
+  .app-screen .toasts{bottom:calc(64px + 12px + env(safe-area-inset-bottom))}
+}
+@media(max-width:420px){
+  .app-screen>h1,.app-screen>.hd h1,.app-screen>.reward-home-head h1,.app-screen>.reward-subhead h1{font-size:calc(21px * var(--font-scale,1))}
+  .app-screen .g2,.app-screen .g3,.app-screen .g4{grid-template-columns:minmax(0,1fr)}
+}
