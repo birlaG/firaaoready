@@ -620,6 +620,21 @@ class ChaiInviteSettings(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
 
+class ShopChaiSettings(models.Model):
+    APPROVAL_MODES = [("owner", "Owner approval"), ("auto", "Automatic")]
+    shop = models.OneToOneField(Business, on_delete=models.CASCADE, related_name="chai_settings")
+    enabled = models.BooleanField(default=True)
+    accepting_requests = models.BooleanField(default=True)
+    radius_km = models.PositiveSmallIntegerField(default=5)
+    meeting_start = models.TimeField(null=True, blank=True)
+    meeting_end = models.TimeField(null=True, blank=True)
+    welcome_message = models.CharField(max_length=180, blank=True)
+    bonus_coins = models.PositiveSmallIntegerField(default=20)
+    invite_cost_coins = models.PositiveSmallIntegerField(default=10)
+    approval_mode = models.CharField(max_length=10, choices=APPROVAL_MODES, default="owner")
+    updated_at = models.DateTimeField(auto_now=True)
+
+
 class ChaiRequest(models.Model):
     STATUSES = [("open", "Open"), ("matched", "Matched"), ("completed", "Completed"),
                 ("expired", "Expired"), ("cancelled", "Cancelled")]
@@ -635,6 +650,10 @@ class ChaiRequest(models.Model):
     note = models.CharField(max_length=100, blank=True)
     status = models.CharField(max_length=10, choices=STATUSES, default="open", db_index=True)
     match_anyone = models.BooleanField(default=False)
+    owner_approved = models.BooleanField(default=True)
+    coin_cost = models.PositiveSmallIntegerField(default=0)
+    coins_held = models.BooleanField(default=False)
+    coins_refunded = models.BooleanField(default=False)
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField(db_index=True)
 

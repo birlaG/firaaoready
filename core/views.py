@@ -151,8 +151,8 @@ def discover_shops(request):
         joined_ids = set(request.user.profiles.filter(hidden_from_customer=False).values_list("business_id", flat=True))
         followed_ids = set(request.user.shop_follows.values_list("business_id", flat=True))
     businesses = (
-        list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items__media").order_by("name")[:200])
-        + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items__media").order_by("category", "name")[:50])
+        list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items__media", "chai_settings").order_by("name")[:200])
+        + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items__media", "chai_settings").order_by("category", "name")[:50])
     )
     chai_bonus = (ChaiInviteSettings.objects.filter(pk=1).values_list("bonus_coins", flat=True).first() or 20
                   if settings.CHAI_INVITE_ENABLED else 0)
@@ -223,6 +223,10 @@ def discover_shops(request):
                 "ends_on": offer.ends_on.isoformat() if offer.ends_on else None,
                 "items": items,
             })
+        shop_chai = getattr(biz, "chai_settings", None)
+        shop_chai_enabled = bool(shop_chai and shop_chai.enabled and shop_chai.accepting_requests) if shop_chai else bool(settings.CHAI_INVITE_ENABLED)
+        shop_chai_bonus = shop_chai.bonus_coins if shop_chai else chai_bonus
+        shop_chai_radius = shop_chai.radius_km if shop_chai else chai_radius
         spin_available = biz.spin_wheels.filter(
             active=True,
         ).filter(Q(start_date__isnull=True) | Q(start_date__lte=today)).filter(
@@ -240,9 +244,10 @@ def discover_shops(request):
             "banner_image_url": biz.banner_image.url if biz.banner_image else "",
             "active_offers": active_offers,
             "spin_available": spin_available,
-            "chai_enabled": settings.CHAI_INVITE_ENABLED,
-            "chai_bonus_coins": chai_bonus,
-            "chai_invite_radius_km": chai_radius,
+            "chai_enabled": shop_chai_enabled,
+            "chai_bonus_coins": shop_chai_bonus,
+            "chai_invite_cost_coins": shop_chai.invite_cost_coins if shop_chai else 10,
+            "chai_invite_radius_km": shop_chai_radius,
             "rating_average": round(float(rating["average"]), 1) if rating else None,
             "rating_count": rating["count"] if rating else 0,
             "matched_items": matched_items,
@@ -358,11 +363,13 @@ def public_business(request, code):
             Q(ends_on__isnull=True) | Q(ends_on__gte=timezone.localdate())).prefetch_related("items"), many=True
     ).data
     data["brand"] = {"name": settings.BRAND_NAME, "domain": settings.BRAND_DOMAIN, "url": settings.BASE_URL}
-    data["chai_enabled"] = settings.CHAI_INVITE_ENABLED
-    data["chai_bonus_coins"] = (ChaiInviteSettings.objects.filter(pk=1).values_list("bonus_coins", flat=True).first() or 20
-                                 if settings.CHAI_INVITE_ENABLED else 0)
-    data["chai_invite_radius_km"] = (ChaiInviteSettings.objects.filter(pk=1).values_list("invite_radius_km", flat=True).first() or 5
-                                     if settings.CHAI_INVITE_ENABLED else 0)
+    shop_chai = getattr(biz, "chai_settings", None)
+    data["chai_enabled"] = bool(settings.CHAI_INVITE_ENABLED and (not shop_chai or (shop_chai.enabled and shop_chai.accepting_requests)))
+    data["chai_bonus_coins"] = (shop_chai.bonus_coins if shop_chai else
+                                 (ChaiInviteSettings.objects.filter(pk=1).values_list("bonus_coins", flat=True).first() or 20))
+    data["chai_invite_cost_coins"] = shop_chai.invite_cost_coins if shop_chai else 10
+    data["chai_invite_radius_km"] = (shop_chai.radius_km if shop_chai else
+                                     (ChaiInviteSettings.objects.filter(pk=1).values_list("invite_radius_km", flat=True).first() or 5))
     coin_cfg = getattr(biz, "coin_program", None)
     data["coins"] = ({"spend_per_coin": coin_cfg.spend_per_coin, "visit_coins": coin_cfg.visit_coins,
                       "welcome_bonus": coin_cfg.welcome_bonus, "referrer_bonus": coin_cfg.referrer_bonus,

@@ -160,7 +160,7 @@
             if (shopLocation) { business.lat = shopLocation.lat; business.lng = shopLocation.lng; }
             const b = await api('businesses/', 'POST', business);
             localStorage.fx_biz = b.shop_code; await FX.reloadShops(); await FX.loadSub().catch(() => {});
-            toast(t('Your program is live! Print your QR code next.')); FX.go('shop');
+            toast(t('Your program is live! Print your QR code next.')); FX.go('qr');
           } catch (x) { err.textContent = x.message; }
         }) }, t('Launch my rewards'));
         content = h('div.stack.l',
@@ -298,7 +298,7 @@
     const items = [
       ['🎨', 'Add your logo and brand colour', 'Customers see this on their stamp card.', !!b.logo_url, 'shop'],
       ['📍', 'Set your shop location', 'Turns on the “far from shop” check.', b.lat != null && b.lng != null, 'shop'],
-      ['🖨️', 'Print your counter QR card', 'Customers scan it to join in 10 seconds.', printed, 'shop'],
+      ['🖨️', 'Print your counter QR card', 'Customers scan it to join in 10 seconds.', printed, 'qr'],
       ['👋', 'Get your first customer', 'Share your shop link on WhatsApp.', k.customers > 0, 'shop'],
       ['✅', 'Approve a first purchase', 'Your approval queue lives on this screen.', k.visits_in_period > 0, ''],
       ['💳', 'Choose a plan before the trial ends', 'Keeps your QR and customers live.', !!(S.sub && (S.sub.state === 'active' || S.sub.pending_payment)), 'billing']];
@@ -327,7 +327,7 @@
       }],
         ['👥', 'Customers', '#/customers'], ['🎁', 'Rewards', '#/rewards'],
         ...(S.user && S.user.chai_enabled ? [['🍵', 'Chai Invites', '#/chai']] : []),
-        ['🎡', 'Spin & Win', '#/spin'], ['📣', 'Offers', '#/campaigns'], ['📊', 'Insights', '#/insights'], ['🖨️', 'QR card', '#/shop'], ['💰', 'Refer & Earn', '#/refer'], ['🔔', 'Alerts', FX.inbox, S.unread || null]]),
+        ['🎡', 'Spin & Win', '#/spin'], ['📣', 'Offers', '#/campaigns'], ['📊', 'Insights', '#/insights'], ['🖨️', 'QR card', '#/qr'], ['💰', 'Refer & Earn', '#/refer'], ['🔔', 'Alerts', FX.inbox, S.unread || null]]),
       h('div.card.stack.approval-panel', h('div.approval-panel-heading', h('div', h('h3', t('Purchase approvals')), h('p.small.muted', t('Check each visit and approve or decline it.'))), pend.length ? pill(pend.length, 'warn') : null),
         pend.length ? h('div.approval-list', pend.map(e => queueRow(e, refresh))) : empty('All caught up', 'New purchases from customers show up here.')),
       reqs.length || todays.length ? h('div.card', h('h3', t('Bookings')), bookingQueue(reqs.concat(todays), refresh)) : null,
@@ -336,7 +336,7 @@
         h('p.muted.small', t('Your support helps us keep OFFLet improving for shops and customers.')),
         FX.donationButton('Your support helps us keep OFFLet improving for shops and customers.'))),
       k.rating_count || k.customers ? h('div.g4', kpi('Customers', k.customers), kpi('Active this month', k.active_30d), kpi('Come back rate', k.repeat_rate + '%', t('customers with 2+ visits')), kpi('Visits in 30 days', k.visits_in_period, t('{n}% from returning customers', { n: k.returning_share }))) : null,
-      k.customers ? h('div.card', h('h3', t('Visits, last 30 days')), FX.barChart(ins.series, 'visits')) : h('div.card.stack', h('h3', t('Get your first customers')), h('p.muted', t('Print your QR code and place it at the counter.')), h('a.btn', { href: '#/shop' }, t('Get my QR code'))),
+      k.customers ? h('div.card', h('h3', t('Visits, last 30 days')), FX.barChart(ins.series, 'visits')) : h('div.card.stack', h('h3', t('Get your first customers')), h('p.muted', t('Print your QR code and place it at the counter.')), h('a.btn', { href: '#/qr' }, t('Get my QR code'))),
       ins.tips.length ? h('div.stack', ins.tips.map(x => { const [msg, label, fn] = TIPS[x.key](x); return h('div.card.row', h('span', { style: 'font-size:calc(22px * var(--font-scale, .8))' }, '💡'), h('p.grow', msg), h('button.btn.soft.sm', { onclick: fn }, label)); })) : null,
       recent.length ? h('div.card', h('h3', t('Recently approved')), recent.slice(0, 5).map(e => h('div.li', FX.avatar(e.customer, e.customer_image_url), h('div.grow', h('b', e.customer || t('Customer')), h('div.small.muted', e.task_title + ' · ' + FX.ago(e.reviewed_at || e.created_at))),
         h('button.btn.ghost.sm', { onclick: async b => { if (await confirmBox(t('Undo this approval?'), t('Undo'), true)) busy(b.target, async () => { await api('entries/' + e.id + '/reverse/', 'POST'); refresh(); }); } }, t('Undo'))))) : null);
@@ -347,16 +347,23 @@
       const state = request.status === 'matched' ? 'Matched' : request.status === 'completed' ? 'Completed' :
         request.status === 'expired' ? 'Expired' : request.status === 'cancelled' ? 'Cancelled' : 'Open';
       const invited = Number(request.invites_sent || 0);
-      return h('article.card.stack',
+      const pendingApproval = state === 'Open' && request.owner_approved === false;
+      return h('article.card.stack.chai-owner-request',
         h('div.row.between.wrap', h('div.grow', h('h3', request.customer), h('small.muted', FX.fmtDT(request.time_slot_start))),
-          pill(t(state), state === 'completed' ? 'ok' : state === 'open' ? 'warn' : '')),
+          pill(t(pendingApproval ? 'Needs approval' : state), pendingApproval ? 'warn' : state === 'completed' ? 'ok' : '')),
         h('p.small', [t(request.item), t(request.topic), t(request.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
         request.note ? h('p.small.muted', request.note) : null,
+        pendingApproval ? h('div.row.wrap', h('button.btn.sm', { onclick: e => busy(e.currentTarget, async () => {
+          const result = await api('b/' + code() + '/chai/requests/' + request.id + '/approve/', 'POST', {});
+          toast(t('{n} customers invited.', { n: result.invites_sent || 0 }));
+          FX.render(true);
+        }) }, '✓ ' + t('Approve request')),
+          h('button.btn.ghost.sm', { onclick: () => location.assign('/contact/') }, t('Review later'))) : null,
         invited ? h('p.small.muted', t('{n} eligible customers invited.', { n: invited })) :
           h('div.banner.warn', t('No customers met the invite requirements. Invitees need an 18+ date of birth, verified phone, recent app activity, compatible preferences, and no active Chai match. Shop location can limit nearby matching.')));
     });
     return h('div.stack.l', h('div.hd', h('div', h('h1', t('Chai Invites')), h('p.muted', S.biz.name)),
-      h('a.btn.ghost', { href: '#/shop' }, t('Shop settings'))),
+      h('a.btn.ghost', { href: '#/shop' }, t('Chai settings'))),
       requests.length ? h('div.stack', rows) : empty('No Chai requests yet', 'Customer requests for this shop will appear here.'));
   };
   /* staff: same queue, nothing else */
@@ -734,7 +741,7 @@
       api('b/' + code() + '/scratch-campaign/'),
     ]);
     args = args || [];
-    const section = args[0] || '';
+    const section = args[0] || 'stamps';
     const followRequests = await socialFollowRequests();
     const stats = {}; act.rewards.forEach(r => { stats[r.id] = r.stats; });
     const biz = S.biz, done = () => FX.render(true);
@@ -742,7 +749,7 @@
     const perkCard = (trig, label, hint) => h('div.card.stack', h('b', t(label)), perks[trig] ? h('p', '🎁 ' + perks[trig].title) : h('p.muted', t(hint)), h('button.btn.soft.sm', { onclick: () => perkEditor(trig, perks[trig], done) }, t(perks[trig] ? 'Edit' : 'Set up')));
     const rewardTabs = h('div.reward-tabs', ...[
       ['stamps', 'Stamp Card', '🏷'], ['coins', 'Coins', '🪙'], ['scratch', 'Scratch Cards', '🎟'], ['referrals', 'Referrals', '↗'], ['qr', 'Shop QR', '▦']
-    ].map(([key, label, icon]) => h('button', { type: 'button', 'aria-selected': String(section === key), onclick: () => key === 'qr' ? FX.go('shop') : FX.go('rewards/' + key) }, h('span', icon), h('b', t(label)))));
+    ].map(([key, label, icon]) => h('button', { type: 'button', 'aria-selected': String(section === key), onclick: () => key === 'qr' ? FX.go('qr') : FX.go('rewards/' + key) }, h('span', icon), h('b', t(label)))));
     const pageHead = (title, subtitle) => h('div.reward-subhead',
       h('div', h('small', t('Rewards workspace')), h('h1', t(title)), h('p.muted', t(subtitle))),
       rewardTabs);
@@ -757,7 +764,6 @@
           }))), h('small.muted', customer.last_activity ? FX.fmtDT(customer.last_activity) : t('No activity yet'))))) : null)) :
         empty('No reward activity yet', 'Customer reward activity will appear here.')));
     const tiles = [
-      ['Stamp Card', 'Set up stamps and rewards', '🏷️', 'stamps', biz.programs.length ? t('{n} programs', { n: biz.programs.length }) : t('Get started')],
       ['Coin Reward', 'Earn coins from approved spend', '🪙', 'coins', coins.enabled ? t('Active') : t('Set up')],
       ['Scratch Card', 'Give a card after each purchase', '🎟️', 'scratch', scratch.active ? t('Active') : t('Set up')],
       ['Refer & Earn', 'Reward customers for inviting friends', '↗', 'referrals', perks.referral ? t('Active') : t('Set up')],
@@ -769,18 +775,27 @@
       scratch.active ? ['Scratch Card', t('Give a card after each purchase')] : null,
       perks.referral ? ['Refer & Earn', t('Reward customers for inviting friends')] : null,
     ].filter(Boolean);
-    const home = () => h('div.stack.l.rewards-home',
-      h('div.reward-home-head', h('div', h('small', t('Rewards workspace')), h('h1', t('Rewards')), h('p.muted', t('Set up, monitor and improve customer rewards from one place'))),
+    const stampSummary = biz.programs.length
+      ? t('{n} active stamp program{s}', { n: biz.programs.filter(p => p.active).length, s: biz.programs.filter(p => p.active).length === 1 ? '' : 's' })
+      : t('Set up stamp rewards');
+    const home = () => h('div.stack.l.rewards-home.final-rewards-page',
+      h('div.reward-home-head', h('div', h('small', t('Rewards workspace')), h('h1', t('Rewards')), h('p.muted', t('A simple control room for customer rewards'))),
         h('button.btn.ghost.sm.reward-history-btn', { onclick: rewardHistory }, '◷ ' + t('Reward History'))),
+      h('section.final-reward-hero',
+        h('div', h('span.final-reward-eyebrow', t('Shop performance')), h('h2', t('Your rewards at a glance')),
+          h('p', t('See what is active and open the tool you need.'))),
+        h('div.final-reward-score', h('b', act.rewards.reduce((sum, r) => sum + (r.stats?.available || 0), 0)), h('small', t('Rewards available')))),
       h('div.reward-kpis',
         kpi('Active stamp programs', biz.programs.filter(p => p.active).length),
         kpi('Coins issued, 30 days', coins.stats?.issued_30d || 0),
         kpi('Rewards available', act.rewards.reduce((sum, r) => sum + (r.stats?.available || 0), 0)),
         kpi('Scratch cards', scratch.active ? t('Active') : t('Paused'))),
-      h('div.rewards-grid', tiles.map(([title, subtitle, icon, key, status]) =>
-        h('button.reward-tile', { type: 'button', onclick: () => key === 'qr' ? FX.go('shop') : FX.go('rewards/' + key) },
-          h('span.reward-tile-icon.' + key, { 'aria-hidden': 'true' }, icon),
-          h('b', t(title)), h('small', t(subtitle)), h('span.reward-tile-status', status)))),
+      h('div.final-reward-feature-grid',
+        h('button.final-reward-feature.stamps', { type: 'button', onclick: () => FX.go('rewards/stamps') },
+          h('span.final-reward-feature-icon', '🏷'), h('div', h('b', t('Stamp rewards')), h('small', stampSummary)), h('span.final-reward-feature-action', t('Manage') + ' →')),
+        ...tiles.map(([title, subtitle, icon, key, status]) =>
+          h('button.final-reward-feature.' + key, { type: 'button', onclick: () => key === 'qr' ? FX.go('qr') : FX.go('rewards/' + key) },
+            h('span.final-reward-feature-icon', icon), h('div', h('b', t(title)), h('small', t(subtitle))), h('span.final-reward-feature-status', status)))),
       h('div.reward-more', h('div.section-t', t('More ways to engage')),
         h('div.reward-more-grid',
           h('a.reward-more-link', { href: '#/spin' }, h('span', '🎡'), h('span', h('b', t('Spin & Win')), h('small', t('Chance-based shop campaigns'))), '›'),
@@ -789,10 +804,10 @@
         previewItems.length ? h('div.reward-preview-items', previewItems.map(([title, detail]) =>
           h('div.reward-preview-item', h('span', t(title)), h('small', detail)))) :
           h('p.small.muted', t('Set up a reward to show customers what they can earn.'))));
-    const stampPage = () => h('div.stack.l.reward-detail',
+    const stampPage = () => h('div.stack.l.reward-detail.final-stamp-page',
       pageHead('Stamp Card', 'Set up stamps and rewards'),
       h('div.row.wrap.reward-actions',
-        h('button.btn.ghost', { onclick: () => blueprintPicker(done) }, t('Use a template')),
+        h('button.btn.ghost', { onclick: () => blueprintPicker(done) }, '▦ ' + t('Use a template')),
         h('button.btn.ghost', { onclick: () => programBuilder(done) }, '+ ' + t('New program')),
         h('button.btn', { onclick: () => quickReward(done) }, '⚡ ' + t('Quick add a reward'))),
       biz.programs.length ? h('div.stack', biz.programs.map(p => programCard(p, done, stats))) : empty('No programs yet', 'Start from a template or build your own.'),
@@ -817,7 +832,8 @@
       scratch: () => h('div.stack.l.reward-detail', pageHead('Scratch Cards', 'Give one card for every approved purchase. Each deck has a fixed number of wins.'), scratchCampaignCard(scratch, done)),
       referrals: referralPage,
     }[section];
-    if (section === 'qr') return FX.routes.owner.shop();
-    return detail ? detail() : home();
+    if (section === 'qr') return FX.go('qr') || null;
+    if (section === 'stamps') return stampPage();
+    return detail ? detail() : stampPage();
   };
 })(window.FX);

@@ -648,7 +648,7 @@
     staff: [['', 'Queue', 'check'], ['bookings', 'Bookings', 'cal'], ['counter', 'Counter code', 'scan'], ['account', 'Account', 'user']],
     vendor: [['', 'Dashboard', 'home'], ['kit', 'Marketing kit', 'mega'], ['statements', 'Earnings', 'card'], ['account', 'Account', 'user']],
     owner: [['', 'Today', 'home'], ['customers', 'Customers', 'users'], ['rewards', 'Rewards', 'gift'], ['campaigns', 'Offers', 'mega'],
-      ['bookings', 'Bookings', 'cal'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['account', 'Account', 'user'],
+      ['bookings', 'Bookings', 'cal'], ['insights', 'Insights', 'chart'], ['qr', 'QR card', 'shop'], ['shop', 'Chai settings', 'chai'], ['account', 'Account', 'user'],
       ['spin', 'Spin & Win', 'pie'], ['chai', 'Chai Invites', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card']]
   };
   function navItems() {

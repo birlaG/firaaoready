@@ -20,7 +20,7 @@ from rest_framework.throttling import UserRateThrottle
 
 from . import counter, engage
 from .models import (Business, ChaiBlock, ChaiFriend, ChaiInviteSettings, ChaiMatch, ChaiMessage,
-                     ChaiReport, ChaiRequest, ChaiRequestInvite, CoinAccount, CoinTransaction,
+                     ChaiReport, ChaiRequest, ChaiRequestInvite, ShopChaiSettings, CoinAccount, CoinTransaction,
                      CustomerProfile, OtpCode, PurchaseEntry, StaffMember, User, can_manage)
 from .notify import notify, push
 
@@ -43,6 +43,45 @@ def _enabled(user):
 
 def _config():
     return ChaiInviteSettings.objects.get_or_create(pk=1)[0]
+
+
+def _chai_profile(user, shop):
+    profile, _ = CustomerProfile.objects.get_or_create(user=user, business=shop)
+    if profile.hidden_from_customer:
+        profile.hidden_from_customer = False
+        profile.save(update_fields=["hidden_from_customer"])
+    return profile
+
+
+def _hold_chai_coins(requester, shop, amount):
+    if amount <= 0:
+        return
+    profile = _chai_profile(requester, shop)
+    account, _ = CoinAccount.objects.get_or_create(profile=profile)
+    account = CoinAccount.objects.select_for_update().get(pk=account.pk)
+    if account.balance < amount:
+        raise ValidationError("You need {n} coins to create this Chai Invite. Your current balance is {b}.".format(n=amount, b=account.balance))
+    account.balance -= amount
+    account.save(update_fields=["balance", "updated_at"])
+    CoinTransaction.objects.create(account=account, delta=-amount, kind="redemption", reason="chai_invite")
+
+
+def _refund_chai_coins(chai_request):
+    if chai_request.coins_refunded or not chai_request.coins_held or chai_request.coin_cost <= 0:
+        return False
+    chai_request = ChaiRequest.objects.select_for_update().get(pk=chai_request.pk)
+    if chai_request.coins_refunded:
+        return False
+    profile = _chai_profile(chai_request.requester, chai_request.shop)
+    account, _ = CoinAccount.objects.get_or_create(profile=profile)
+    account = CoinAccount.objects.select_for_update().get(pk=account.pk)
+    account.balance += chai_request.coin_cost
+    account.save(update_fields=["balance", "updated_at"])
+    CoinTransaction.objects.create(account=account, delta=chai_request.coin_cost, kind="refund", reason="chai_invite")
+    chai_request.coins_refunded = True
+    chai_request.save(update_fields=["coins_refunded"])
+    push(chai_request.requester, f"{chai_request.coin_cost} coins were refunded after your Chai Invite was cancelled or not accepted.", link="/app/#/chai")
+    return True
 
 
 def _notify_shop(shop, text):
@@ -146,7 +185,8 @@ def _invite_candidates(chai_request, limit):
     recent_after = timezone.now() - timedelta(days=config.active_days)
     already_invited = set(chai_request.invites.values_list("invited_user_id", flat=True))
     shop = chai_request.shop
-    radius = max(1, config.invite_radius_km)
+    shop_settings = getattr(shop, "chai_settings", None)
+    radius = max(1, shop_settings.radius_km if shop_settings and shop_settings.enabled else config.invite_radius_km)
     if shop.lat is not None and shop.lng is not None:
         lat_delta = radius / 111
         lng_delta = radius / (111 * max(0.1, math.cos(math.radians(shop.lat))))
@@ -235,8 +275,15 @@ def _request_data(chai_request, include_match=False):
         "topic": chai_request.topic,
         "note": chai_request.note,
         "status": status,
-        "bonus_coins": _config().bonus_coins,
+        "bonus_coins": (chai_request.shop.chai_settings.bonus_coins
+                         if hasattr(chai_request.shop, "chai_settings") else _config().bonus_coins),
         "match_anyone": chai_request.match_anyone,
+        "coin_cost": chai_request.coin_cost,
+        "coins_held": chai_request.coins_held,
+        "coins_refunded": chai_request.coins_refunded,
+        "coin_cost": chai_request.coin_cost,
+        "coins_held": chai_request.coins_held,
+        "coins_refunded": chai_request.coins_refunded,
         "invites_sent": chai_request.invites.count(),
         "created_at": chai_request.created_at,
         "expires_at": chai_request.expires_at,
@@ -331,6 +378,9 @@ def _create_request(user, data):
     shop = get_object_or_404(Business, shop_code=_clean(data.get("shop_code"), 12), status="active")
     if shop.is_demo or not shop.is_live:
         raise PermissionDenied("Choose an active partner shop for your meet-up.")
+    shop_chai = ShopChaiSettings.objects.filter(shop=shop).first()
+    if shop_chai and (not shop_chai.enabled or not shop_chai.accepting_requests):
+        raise ValidationError("This shop is not accepting Chai Invites right now.")
     profile, _ = CustomerProfile.objects.get_or_create(user=user, business=shop)
     if profile.status != "active":
         raise PermissionDenied("This shop has paused your customer account.")
@@ -347,6 +397,11 @@ def _create_request(user, data):
     now = timezone.now()
     if start < now or end <= start or end > now + timedelta(hours=24):
         raise ValidationError("Choose a future time slot that ends within 24 hours.")
+    if shop_chai and shop_chai.meeting_start and shop_chai.meeting_end:
+        local_start = timezone.localtime(start).time()
+        local_end = timezone.localtime(end).time()
+        if local_start < shop_chai.meeting_start or local_end > shop_chai.meeting_end:
+            raise ValidationError("Choose a time within the shop's Chai meeting hours.")
     item = _clean(data.get("item"), 10).lower()
     pay_type = _clean(data.get("pay_type"), 20).lower()
     pay_type = "treat" if pay_type in ("treat", "i will treat") else pay_type
@@ -355,6 +410,10 @@ def _create_request(user, data):
     topic = _clean(data.get("topic"), 40)
     if not topic:
         raise ValidationError({"topic": "Choose a topic."})
+    shop_chai = ShopChaiSettings.objects.filter(shop=shop).first()
+    owner_approved = not shop_chai or shop_chai.approval_mode != "owner"
+    invite_cost = shop_chai.invite_cost_coins if shop_chai else 10
+    _hold_chai_coins(user, shop, invite_cost)
     chai_request = ChaiRequest.objects.create(
         requester=user,
         shop=shop,
@@ -365,13 +424,18 @@ def _create_request(user, data):
         pay_type=pay_type,
         topic=topic,
         note=_clean(data.get("note"), 100),
+        owner_approved=owner_approved,
+        coin_cost=invite_cost,
+        coins_held=invite_cost > 0,
     )
-    _invite_candidates(chai_request, min(10, max(5, config.invite_pool_size)))
+    if owner_approved:
+        _invite_candidates(chai_request, min(10, max(5, config.invite_pool_size)))
     requester_name = user.first_name.split()[0] if user.first_name.strip() else "A customer"
     _notify_shop(
         shop,
         f"Chai Invite request from {requester_name}: {item}, {topic}, {pay_type}, "
-        f"{timezone.localtime(start):%d %b %I:%M %p}. Both customers can earn {config.bonus_coins} coins after scanning.",
+        f"{timezone.localtime(start):%d %b %I:%M %p}. Both customers can earn "
+        f"{shop_chai.bonus_coins if shop_chai else config.bonus_coins} coins after scanning.",
     )
     return chai_request
 
@@ -385,6 +449,93 @@ def requests(request):
         return Response(_request_data(chai_request, include_match=True), status=HTTP_201_CREATED)
     rows = ChaiRequest.objects.filter(requester=request.user).select_related("shop").prefetch_related("match")[:50]
     return Response([_request_data(row, include_match=True) for row in rows])
+
+
+@api_view(["GET", "PATCH"])
+@throttle_classes([ChaiThrottle])
+def shop_settings(request, code):
+    if request.user.role not in ("owner", "staff"):
+        raise PermissionDenied("Shop account required.")
+    shop = get_object_or_404(Business, shop_code=code)
+    if not can_manage(request.user, shop):
+        raise PermissionDenied("You cannot manage this shop.")
+    settings_row, _ = ShopChaiSettings.objects.get_or_create(shop=shop)
+    if request.method == "GET":
+        return Response({
+            "enabled": settings_row.enabled,
+            "accepting_requests": settings_row.accepting_requests,
+            "radius_km": settings_row.radius_km,
+            "meeting_start": settings_row.meeting_start.isoformat(timespec="minutes") if settings_row.meeting_start else None,
+            "meeting_end": settings_row.meeting_end.isoformat(timespec="minutes") if settings_row.meeting_end else None,
+            "welcome_message": settings_row.welcome_message,
+            "bonus_coins": settings_row.bonus_coins,
+            "invite_cost_coins": settings_row.invite_cost_coins,
+            "approval_mode": settings_row.approval_mode,
+        })
+    fields = ("enabled", "accepting_requests", "radius_km", "meeting_start", "meeting_end", "welcome_message", "bonus_coins", "invite_cost_coins", "approval_mode")
+    for field in fields:
+        if field not in request.data:
+            continue
+        value = request.data[field]
+        if field in ("enabled", "accepting_requests"):
+            if not isinstance(value, bool):
+                raise ValidationError({field: "Choose true or false."})
+            setattr(settings_row, field, value)
+        elif field == "radius_km":
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                raise ValidationError({field: "Enter a whole number."})
+            if not 1 <= value <= 100:
+                raise ValidationError({field: "Radius must be between 1 and 100 km."})
+            settings_row.radius_km = value
+        elif field in ("meeting_start", "meeting_end"):
+            raw = str(value).strip()[:5]
+            if not raw:
+                setattr(settings_row, field, None)
+            else:
+                try:
+                    from datetime import time
+                    hour, minute = (int(part) for part in raw.split(':'))
+                    setattr(settings_row, field, time(hour=hour, minute=minute))
+                except (TypeError, ValueError):
+                    raise ValidationError({field: "Use HH:MM time format."})
+        elif field == "welcome_message":
+            settings_row.welcome_message = str(value).strip()[:180]
+        elif field == "bonus_coins":
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                raise ValidationError({field: "Enter a whole number."})
+            if not 0 <= value <= 500:
+                raise ValidationError({field: "Bonus coins must be between 0 and 500."})
+            settings_row.bonus_coins = value
+        elif field == "invite_cost_coins":
+            try:
+                value = int(value)
+            except (TypeError, ValueError):
+                raise ValidationError({field: "Enter a whole number."})
+            if not 0 <= value <= 500:
+                raise ValidationError({field: "Invite cost must be between 0 and 500 coins."})
+            settings_row.invite_cost_coins = value
+        elif field == "approval_mode":
+            if value not in ("owner", "auto"):
+                raise ValidationError({field: "Choose owner or automatic approval."})
+            settings_row.approval_mode = value
+    if settings_row.meeting_start and settings_row.meeting_end and settings_row.meeting_start >= settings_row.meeting_end:
+        raise ValidationError("Meeting end time must be after the start time.")
+    settings_row.save()
+    return Response({
+        "enabled": settings_row.enabled,
+        "accepting_requests": settings_row.accepting_requests,
+        "radius_km": settings_row.radius_km,
+        "meeting_start": settings_row.meeting_start.isoformat(timespec="minutes") if settings_row.meeting_start else None,
+        "meeting_end": settings_row.meeting_end.isoformat(timespec="minutes") if settings_row.meeting_end else None,
+        "welcome_message": settings_row.welcome_message,
+        "bonus_coins": settings_row.bonus_coins,
+        "invite_cost_coins": settings_row.invite_cost_coins,
+        "approval_mode": settings_row.approval_mode,
+    })
 
 
 @api_view(["GET"])
@@ -404,8 +555,29 @@ def shop_requests(request, code):
         data["customer"] = row.requester.first_name.split()[0] if row.requester.first_name.strip() else "Customer"
         match = getattr(row, "match", None)
         data["match_status"] = match.status if match else None
+        data["owner_approved"] = row.owner_approved
+        data["shop_welcome_message"] = getattr(getattr(row.shop, "chai_settings", None), "welcome_message", "")
         result.append(data)
     return Response(result)
+
+
+@api_view(["POST"])
+@throttle_classes([ChaiThrottle])
+def approve_shop_request(request, code, pk):
+    if request.user.role not in ("owner", "staff"):
+        raise PermissionDenied("Shop account required.")
+    shop = get_object_or_404(Business, shop_code=code)
+    if not can_manage(request.user, shop):
+        raise PermissionDenied("You cannot manage this shop.")
+    chai_request = get_object_or_404(ChaiRequest, pk=pk, shop=shop, status="open")
+    if chai_request.owner_approved:
+        return Response({"approved": True, "invites_sent": chai_request.invites.count()})
+    chai_request.owner_approved = True
+    chai_request.save(update_fields=("owner_approved",))
+    config = _config()
+    sent = _invite_candidates(chai_request, min(10, max(5, config.invite_pool_size)))
+    push(chai_request.requester, f"The shop approved your Chai Invite and {sent} customers were invited.", link="/app/#/chai")
+    return Response({"approved": True, "invites_sent": sent})
 
 
 @api_view(["GET"])
@@ -527,6 +699,7 @@ def cancel(request, pk):
         chai_request.status = "cancelled"
         chai_request.save(update_fields=["status"])
         chai_request.invites.filter(status__in=("sent", "seen")).update(status="expired")
+        _refund_chai_coins(chai_request)
     return Response({"status": "cancelled"})
 
 
@@ -606,8 +779,11 @@ def _expire_locked(chai_request, now):
                 _penalize(match.accepter, chai_request.shop, config)
             match.status = "no_show"
             match.save(update_fields=["status"])
+            _refund_chai_coins(chai_request)
     chai_request.status = "expired"
     chai_request.save(update_fields=["status"])
+    if chai_request.status == "expired":
+        _refund_chai_coins(chai_request)
     return True
 
 
@@ -646,23 +822,25 @@ def scan(request, pk):
             match.save(update_fields=[field])
         if match.requester_scanned_at and match.accepter_scanned_at:
             config = _config()
+            shop_settings = getattr(chai_request.shop, "chai_settings", None)
+            bonus_coins = shop_settings.bonus_coins if shop_settings else config.bonus_coins
             for user in (chai_request.requester, match.accepter):
                 profile = _member(user, chai_request.shop)
                 if not profile:
                     raise PermissionDenied("Both customers must be active members of this shop.")
                 PurchaseEntry.objects.create(profile=profile, value=1, status="approved")
-                engage.award_coins(profile, config.bonus_coins, "chai")
+                engage.award_coins(profile, bonus_coins, "chai")
                 user.chai_trust_score = min(100, user.chai_trust_score + 2)
                 user.save(update_fields=["chai_trust_score"])
             match.status = "completed"
             match.completed_at = now
-            match.coins_awarded = config.bonus_coins
+            match.coins_awarded = bonus_coins
             match.save(update_fields=["status", "completed_at", "coins_awarded"])
             chai_request.status = "completed"
             chai_request.save(update_fields=["status"])
-            push(chai_request.requester, f"Chai meet-up completed at {chai_request.shop.name}. You earned {config.bonus_coins} coins.",
+            push(chai_request.requester, f"Chai meet-up completed at {chai_request.shop.name}. You earned {bonus_coins} coins.",
                  link=f"/app/#/chai/{match.pk}")
-            push(match.accepter, f"Chai meet-up completed at {chai_request.shop.name}. You earned {config.bonus_coins} coins.",
+            push(match.accepter, f"Chai meet-up completed at {chai_request.shop.name}. You earned {bonus_coins} coins.",
                  link=f"/app/#/chai/{match.pk}")
     return Response({"status": match.status, "requester_scanned": bool(match.requester_scanned_at),
                      "accepter_scanned": bool(match.accepter_scanned_at), "coins_awarded": match.coins_awarded})
@@ -690,6 +868,7 @@ def block(request, pk):
             if match.status == "active":
                 match.status = "cancelled"
                 match.save(update_fields=["status"])
+                _refund_chai_coins(match.request)
     return Response({"status": "blocked"})
 
 

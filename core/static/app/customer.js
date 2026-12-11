@@ -379,7 +379,8 @@
       }, { passive: true });
       return shell;
     } catch (e) {
-      feed.replaceChildren(h('article.local-offer-card.local-offer-empty', h('p.err', e.message)));
+      console.error('Local offers route failed:', e);
+      feed.replaceChildren(h('article.local-offer-card.local-offer-empty', h('p.err', e.message || 'Something went wrong. Please try again.')));
       return shell;
     }
   };
@@ -1097,6 +1098,10 @@
     const pay = sel([['split', t('Split')], ['treat', t('I will treat')]], 'split');
     const topic = sel(['cricket', 'study', 'business', 'music', 'books', 'food', 'other'].map(value => [value, t(value[0].toUpperCase() + value.slice(1))]), 'cricket');
     const note = h('textarea', { maxlength: 100, rows: 2, placeholder: t('Optional note') });
+    let walletShops = {};
+    api('me/wallet/').then(wallet => {
+      walletShops = Object.fromEntries((wallet.shops || []).map(shop => [shop.shop_code, shop.coins == null ? 0 : shop.coins]));
+    }).catch(() => {});
     const reward = h('p.chai-reward-note', t('Select a partner shop to see the meet-up reward.'));
     const locationStatus = h('p.small.muted');
     const chooseShop = shop => {
@@ -1107,9 +1112,17 @@
         h('div.row.between', h('div.grow', h('b', shop.name), shop.address ? h('small.muted', shop.address) : null),
           shop.distance_km != null ? pill(shop.distance_km < 1 ? '< 1 km' : shop.distance_km + ' km', 'info') : null),
         reward, locationStatus);
-      reward.textContent = t('Both customers earn {n} bonus coins after the shop QR meet-up confirmation.', {
-        n: shop.chai_bonus_coins || 0
+      const inviteCost = Number(shop.chai_invite_cost_coins || 10);
+      const walletBalance = Number(walletShops[shop.shop_code] || 0);
+      reward.textContent = t('This invite costs {n} coins. Both customers earn {b} bonus coins after confirmation. If no one accepts or you cancel, the {n} coins are refunded.', {
+        n: inviteCost, b: shop.chai_bonus_coins || 0
       });
+      reward.dataset.cost = String(inviteCost);
+      if (sendButton) sendButton.disabled = walletBalance < inviteCost;
+      if (sendButton) sendButton.textContent = walletBalance < inviteCost
+        ? t('Need {n} coins', { n: inviteCost })
+        : t('Send Chai Invite');
+      locationStatus.textContent = t('Your shop wallet balance: {n} coins.', { n: walletBalance }) + ' ' + locationStatus.textContent;
       locationStatus.textContent = shop.lat != null && shop.lng != null
         ? t('Eligible, verified customers connected to partner shops within {n} km may receive this invite.', {
           n: shop.chai_invite_radius_km || 5
@@ -1269,6 +1282,9 @@
       return h('div.card.stack.chai-request-card', h('div.row.between', h('div.grow', h('b', row.shop), h('div.small.muted', FX.fmtDT(row.time_slot_start))),
         pill(chaiStatusLabel(row.status), 'warn')),
         h('div.small', [t(row.item), t(row.topic), t(row.pay_type === 'treat' ? 'I will treat' : 'Split')].join(' · ')),
+        row.coins_held ? h('p.small.chai-escrow-note', row.coins_refunded
+          ? t('{n} coins refunded', { n: row.coin_cost })
+          : t('{n} coins held until a match is accepted or the request is cancelled.', { n: row.coin_cost })) : null,
         row.invites_sent > 0
           ? h('p.small.muted', t('{n} eligible customers invited. The shop was notified.', { n: row.invites_sent }))
           : h('p.banner.warn.chai-no-recipients', t('No eligible customers were invited yet. The shop was notified. Invitees need an 18+ date of birth, verified phone, recent app activity, compatible preferences and no active Chai match; shop location can limit nearby matching.')),

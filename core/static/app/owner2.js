@@ -437,6 +437,19 @@
   }
   function qrCanvas(W, H) { const c = document.createElement('canvas'); c.width = W; c.height = H; return [c, c.getContext('2d')]; }
 
+  function qrSeparatedName(x, b, cx, y, maxW, size, color) {
+    x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = color;
+    let ls;
+    do {
+      x.font = '800 ' + size + 'px ' + QR_FONT;
+      ls = wrapText(x, b.name, maxW, 2);
+      if (ls.every(line => x.measureText(line).width <= maxW) || size <= 34) break;
+      size -= 2;
+    } while (size > 32);
+    ls.forEach((line, index) => x.fillText(line, cx, y + index * (size + 12)));
+    return y + ls.length * (size + 12);
+  }
+
   async function drawPoster(b) {
     const A = await qrAssets(b), W = 1080, H = 1527, [c, x] = qrCanvas(W, H), hi = A.hi;
     x.fillStyle = '#f7f5f0'; x.fillRect(0, 0, W, H);
@@ -444,8 +457,8 @@
     x.fillStyle = A.brand; x.fillRect(0, 492, W, 10);
     x.save(); x.globalAlpha = .1; drawCategoryArt(x, b.category, 70, 250, 1.3, A.theme.soft); drawCategoryArt(x, b.category, 910, 250, 1.3, A.theme.soft); x.restore();
     qrBrandBar(x, A, W, 40, false);
-    qrLogoCircle(x, A, b, W / 2, 218, 70);
-    let y = qrName(x, b, W / 2, 346, 900, 54, '#fff', 2);
+    qrLogoCircle(x, A, b, W / 2, 210, 70);
+    let y = qrSeparatedName(x, b, W / 2, 354, 900, 54, '#fff');
     if (b.tagline) { x.fillStyle = '#e8e4f0'; x.font = '500 25px ' + QR_FONT; x.fillText(wrapText(x, b.tagline, 820, 1)[0], W / 2, Math.min(478, y + 2)); }
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.fillStyle = QR_INK; x.font = '800 46px ' + QR_FONT;
     x.fillText(hi ? 'स्कैन करें, इनाम पाएँ' : 'SCAN & EARN REWARDS', W / 2, 574);
@@ -463,10 +476,10 @@
     const g = x.createLinearGradient(40, 40, W - 40, 185); g.addColorStop(0, QR_INK); g.addColorStop(1, A.brand);
     x.fillStyle = g; rrect(x, 40, 40, 1000, 145, 32); x.fill();
     qrBrandBar(x, A, W, 82, false);
-    qrLogoCircle(x, A, b, W / 2, 190, 36);
+    qrLogoCircle(x, A, b, W / 2, 224, 42);
 
     x.textBaseline = 'alphabetic'; x.textAlign = 'center';
-    let y = qrName(x, b, W / 2, 270, 900, 48, QR_INK, 2);
+    let y = qrSeparatedName(x, b, W / 2, 330, 900, 48, QR_INK);
     if (b.tagline) {
       y += 6; x.fillStyle = '#6b6485'; x.font = '500 22px ' + QR_FONT;
       x.fillText(wrapText(x, b.tagline, 900, 1)[0], W / 2, y); y += 30;
@@ -534,8 +547,8 @@
     const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#30244b'); g.addColorStop(.55, QR_INK); g.addColorStop(1, '#0f0c1d'); x.fillStyle = g; x.fillRect(0, 0, W, H);
     x.save(); x.globalAlpha = .08; drawCategoryArt(x, b.category, 80, 330, 1.8, '#fff'); drawCategoryArt(x, b.category, 860, 330, 1.8, '#fff'); x.restore();
     qrBrandBar(x, A, W, 70, false);
-    qrLogoCircle(x, A, b, W / 2, 300, 92);
-    let y = qrName(x, b, W / 2, 458, 920, 66, '#fff', 2);
+    qrLogoCircle(x, A, b, W / 2, 290, 92);
+    let y = qrSeparatedName(x, b, W / 2, 470, 920, 66, '#fff');
     if (b.tagline) { x.fillStyle = '#e8e4f0'; x.font = '500 28px ' + QR_FONT; x.fillText(wrapText(x, b.tagline, 860, 1)[0], W / 2, y + 2); y += 40; }
     x.fillStyle = '#ffd86b'; x.font = '800 44px ' + QR_FONT; x.textAlign = 'center'; x.fillText(hi ? 'स्कैन करें और कमाना शुरू करें' : 'SCAN & START EARNING', W / 2, Math.max(y + 60, 640));
     const rows = qrHighlights(A.pb, hi), ry = Math.max(y + 100, 680);
@@ -609,6 +622,13 @@
       h('div.stack.s', { style: 'text-align:center' }, h('small.muted', t('Your shop link')), h('code', { style: 'word-break:break-all;font-size:calc(12.5px * var(--font-scale, .8))' }, url),
         h('div.row.wrap', { style: 'justify-content:center' }, h('button.btn.ghost.sm', { onclick: () => FX.copy(url) }, t('Copy link')), h('a.btn.ghost.sm', { href: '#/counter' }, t('Counter code screen')))));
   }
+  R.qr = async function () {
+    if (!S.biz) return empty('No shop selected', 'Select or add a shop first.');
+    return h('div.stack.l.owner-qr-page', { style: 'max-width:820px;min-width:0' },
+      h('div.owner-shop-heading', h('div', h('h1', t('QR card')), h('p.muted', t('Download, print or share your shop QR card.')))),
+      qrCard());
+  };
+
   function servicesCard(biz) {
     const box = h('div.stack.s');
     const edit = (s) => {
@@ -633,86 +653,65 @@
     return h('div.card.stack', h('div.hd', h('h3', t('Team')), h('button.btn.soft.sm', { onclick: add }, '+ ' + t('Add'))), box);
   }
   R.shop = async function () {
-    const b = S.biz, url = location.origin + '/b/' + b.shop_code + '/';
-    const f = { name: inp({ value: b.name, maxlength: 120 }), tagline: inp({ value: b.tagline, maxlength: 140 }), about: h('textarea', { maxlength: 600, value: b.about }), address: inp({ value: b.address }), hours: inp({ value: b.hours, ph: 'e.g. Mon-Sat 9am-9pm' }),
-      phone: inp({ type: 'tel', value: b.phone }), whatsapp: inp({ type: 'tel', value: b.whatsapp, ph: 'with country code, e.g. 919876543210' }), maps_url: inp({ type: 'url', value: b.maps_url, ph: 'https://maps.google.com/...' }), pay_upi_id: inp({ value: b.pay_upi_id || '' }),
-      instagram_url: inp({ type: 'url', value: b.instagram_url, ph: 'https://instagram.com/yourshop' }), facebook_url: inp({ type: 'url', value: b.facebook_url, ph: 'https://facebook.com/yourshop' }),
-      youtube_url: inp({ type: 'url', value: b.youtube_url, ph: 'https://youtube.com/@yourshop' }), tiktok_url: inp({ type: 'url', value: b.tiktok_url, ph: 'https://tiktok.com/@yourshop' }),
-      x_url: inp({ type: 'url', value: b.x_url, ph: 'https://x.com/yourshop' }),
-      brand_color: h('input', { type: 'color', value: b.brand_color || '#5e35b1' }), language: sel([['en', 'English'], ['hi', 'हिन्दी']], b.language) };
-    const logo = h('input', { type: 'file', accept: 'image/*' });
-    const bannerImage = h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' });
-    const bannerPreview = h('img', {
-      src: b.banner_image_url || '',
-      alt: t('Current advertising banner'),
-      hidden: !b.banner_image_url,
-      style: 'display:block;width:min(100%,360px);height:50px;object-fit:cover;border-radius:10px'
-    });
-    let removeBanner = false;
-    const removeBannerButton = h('button.btn.ghost.sm', {
-      type: 'button',
-      hidden: !b.banner_image_url,
-      onclick: () => { removeBanner = true; bannerImage.value = ''; bannerPreview.hidden = true; removeBannerButton.hidden = true; }
-    }, t('Remove banner'));
-    const saveBanner = e => busy(e.target, async () => {
-      const file = bannerImage.files[0];
-      if (!file && !removeBanner) throw new Error(t('Choose a banner image first.'));
-      const body = new FormData();
-      if (file) body.append('banner_image', file);
-      else body.append('remove_banner_image', 'true');
-      await api('b/' + code() + '/settings/', 'PATCH', body);
-      await FX.reloadShops();
-      toast(t('Advertising banner saved.'));
-      FX.render(true);
-    });
-    const rules = { approval_mode: sel([['manual', 'I approve each purchase'], ['auto', 'Approve automatically']], b.approval_mode), cooldown_minutes: inp({ type: 'number', min: '0', value: b.cooldown_minutes }), daily_cap: inp({ type: 'number', min: '1', value: b.daily_cap }), max_distance_m: inp({ type: 'number', min: '0', value: b.max_distance_m || 0 }), require_bill_photo: h('input', { type: 'checkbox', checked: b.require_bill_photo }) };
-    const hasLocation = b.lat != null && b.lng != null;
+    let chaiSettings = { enabled: true, accepting_requests: true, radius_km: 5, meeting_start: '', meeting_end: '', welcome_message: '', bonus_coins: 20, approval_mode: 'owner' };
+    try { chaiSettings = await api('b/' + code() + '/chai/settings/'); } catch (e) { /* Defaults remain usable until settings are created. */ }
+
+    const hasLocation = S.biz.lat != null && S.biz.lng != null;
     const locationStatus = h('p.small.muted', hasLocation
-      ? t('Shop location is set. Customers can get directions. Detect again to update it.')
-      : t('No shop location is set. Detect it from the device used at your shop.'));
-    const locationMap = hasLocation
-      ? h('a.btn.ghost.sm', { href: 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(b.lat + ',' + b.lng), target: '_blank', rel: 'noopener' }, t('View saved location'))
-      : null;
-    const detectLocation = h('button.btn.ghost.sm', { onclick: e => busy(e.target, async () => {
-      locationStatus.textContent = t('Getting device location…');
+      ? t('Shop location is set for nearby Chai matching.')
+      : t('Set your shop location for reliable nearby Chai matching.'));
+
+    const chaiEnabled = h('input', { type: 'checkbox', checked: chaiSettings.enabled });
+    const chaiAccepting = h('input', { type: 'checkbox', checked: chaiSettings.accepting_requests });
+    const chaiRadius = inp({ type: 'number', min: '1', max: '100', value: chaiSettings.radius_km });
+    const chaiStart = inp({ type: 'time', value: chaiSettings.meeting_start || '' });
+    const chaiEnd = inp({ type: 'time', value: chaiSettings.meeting_end || '' });
+    const chaiWelcome = inp({ maxlength: 180, value: chaiSettings.welcome_message, ph: 'Welcome customers at our shop…' });
+    const chaiBonus = inp({ type: 'number', min: '0', max: '500', value: chaiSettings.bonus_coins });
+    const chaiInviteCost = inp({ type: 'number', min: '0', max: '500', value: chaiSettings.invite_cost_coins || 10 });
+    const chaiApproval = sel([['owner', 'Owner approval'], ['auto', 'Automatic approval']], chaiSettings.approval_mode);
+
+    const detectLocation = h('button.btn.ghost', { onclick: e => busy(e.target, async () => {
       try {
+        locationStatus.textContent = t('Getting shop location…');
         const position = await FX.locate();
         await api('b/' + code() + '/settings/', 'PATCH', { lat: position.coords.latitude, lng: position.coords.longitude });
         await FX.reloadShops();
+        locationStatus.textContent = t('Shop location saved for nearby Chai matching.');
         toast(t('Shop location saved.'));
-        FX.render(true);
-      } catch (error) {
-        locationStatus.textContent = error.message;
-      }
+      } catch (error) { locationStatus.textContent = error.message; }
     }) }, t('Detect and save location'));
-    const save = (fields, extra) => async e => busy(e.target, async () => {
-      let body;
-      if (extra && extra.logo && extra.logo.files[0]) { body = new FormData(); body.append('logo', extra.logo.files[0]); for (const [k, v] of Object.entries(fields)) body.append(k, v.type === 'checkbox' ? v.checked : v.value); }
-      else { body = {}; for (const [k, v] of Object.entries(fields)) body[k] = v.type === 'checkbox' ? v.checked : v.value; }
-      await api('b/' + code() + '/settings/', 'PATCH', body); await FX.reloadShops(); toast(t('Saved')); FX.render(true);
+
+    const saveChai = e => busy(e.target, async () => {
+      await api('b/' + code() + '/chai/settings/', 'PATCH', {
+        enabled: chaiEnabled.checked,
+        accepting_requests: chaiAccepting.checked,
+        radius_km: chaiRadius.value,
+        meeting_start: chaiStart.value,
+        meeting_end: chaiEnd.value,
+        welcome_message: chaiWelcome.value,
+        bonus_coins: chaiBonus.value,
+        invite_cost_coins: chaiInviteCost.value,
+        approval_mode: chaiApproval.value,
+      });
+      toast(t('Chai Invite settings saved.'));
     });
-    return h('div.stack.l.owner-shop-settings', { style: 'max-width:820px;min-width:0' },
-      h('div.owner-shop-heading', h('h1', t('My shop')),
-        h('a.btn.ghost.sm', { href: '/b/' + code() + '/', target: '_blank', rel: 'noopener' }, t('Your shop link'))),
-      qrCard(),
-      h('div.card.stack.owner-shop-section', h('h3', t('Shop page')), h('div.g2', field('Shop name', f.name), field('Tagline', f.tagline)), field('About', f.about), h('div.g2', field('Address', f.address), field('Opening hours', f.hours)),
-        h('div.row.wrap', detectLocation, locationMap), locationStatus,
-        h('div.g2', field('Phone', f.phone), field('WhatsApp', f.whatsapp)), field('Google Maps link', f.maps_url), h('div.g2', field('UPI ID', f.pay_upi_id), field('Language', f.language)),
-        h('details.card', h('summary', t('Social media accounts')), h('p.small.muted', t('Add public profile links. Customers see small follow icons on your shop page.')),
-          h('div.g2', field('Instagram profile URL', f.instagram_url), field('Facebook profile URL', f.facebook_url)),
-          h('div.g2', field('YouTube profile URL', f.youtube_url), field('TikTok profile URL', f.tiktok_url)),
-          field('X profile URL', f.x_url)),
-        h('div.g2', field('Brand colour', f.brand_color), field('Logo', logo)), h('button.btn', { style: 'justify-self:start', onclick: save(f, { logo }) }, t('Save shop page')),
-        h('div.stack.s.local-ad-owner', h('h3', t('Customer-home advertising banner')),
-          h('p.small.muted', t('Recommended banner size: 1000 × 200 px (5:1). The banner is center-cropped to 50 px high. Maximum file size: 2 MB.')),
-          bannerPreview, field('Banner image', bannerImage), h('div.row.wrap', removeBannerButton,
-            h('button.btn.sm', { onclick: saveBanner }, t('Save advertising banner'))))),
-      h('div.card.stack.owner-shop-section', h('h3', t('Purchase rules')), field('Approval', rules.approval_mode), h('div.g2', field('Minutes between purchases', rules.cooldown_minutes), field('Purchases per day', rules.daily_cap)),
-        h('label.check', rules.require_bill_photo, h('span', t('Ask customers for a bill photo'))), field('Shop radius (metres, 0 = off)', rules.max_distance_m, 'Purchases from farther away are flagged for your review.'),
-        h('button.btn', { style: 'justify-self:start', onclick: save(rules) }, t('Save rules'))),
-      servicesCard(b), teamCard(),
-      h('div.card.stack', h('h3', t('Danger zone')), h('p.muted.small', t('Making a new QR code stops the old printed QR from working.')),
-        h('button.btn.danger', { style: 'justify-self:start', onclick: async () => { if (await confirmBox(t('Make a new QR code? Printed QR codes will stop working.'), t('Make new QR'), true)) { const r = await api('b/' + code() + '/regenerate-qr/', 'POST'); localStorage.fx_biz = r.shop_code; await FX.reloadShops(); FX.render(); } } }, t('Make a new QR code'))));
+
+    return h('div.stack.l.owner-shop-settings.owner-chai-settings-page', { style: 'max-width:820px;min-width:0' },
+      h('div.owner-shop-heading', h('div', h('h1', t('Chai Invite settings')), h('p.muted', t(S.biz.name))),
+        h('a.btn.ghost.sm', { href: '#/chai' }, '🍵 ' + t('View requests'))),
+      h('div.card.stack.owner-shop-section.chai-owner-settings',
+        h('div.row.between.wrap', h('div', h('h3', t('Meet-up availability')), h('p.small.muted', t('Control when and how customers can meet at this shop.'))),
+          chaiEnabled.checked ? pill(t('Enabled'), 'ok') : pill(t('Disabled'), 'bad')),
+        h('div.g2', field('Enable Chai Invite', chaiEnabled), field('Accept new requests', chaiAccepting)),
+        h('div.g2', field('Match radius (km)', chaiRadius), field('Approval mode', chaiApproval)),
+        h('div.g2', field('Meeting starts', chaiStart), field('Meeting ends', chaiEnd)),
+        h('div.g2', field('Meet-up bonus coins', chaiBonus), field('Invite cost coins', chaiInviteCost)),
+        h('div.g2', field('Welcome message', chaiWelcome), null),
+        h('button.btn', { style: 'justify-self:start', onclick: saveChai }, t('Save Chai settings'))),
+      h('div.card.stack.owner-shop-section', h('h3', t('Shop location')),
+        h('p.small.muted', t('A shop location improves nearby matching and helps customers find the meeting point.')),
+        locationStatus, h('div.row.wrap', detectLocation)));
   };
 
   /* ---------- billing ---------- */

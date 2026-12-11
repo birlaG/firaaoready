@@ -13,3 +13,5 @@ android/app/build/
 __pycache__/
 backups/
 .previous_release
+
+.venv312/
