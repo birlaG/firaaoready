@@ -20,7 +20,7 @@ from rest_framework.response import Response
 from . import services
 from . import blueprints
 from .models import (Vendor, Business, ChaiInviteSettings, ChaiMatch, CustomerProfile, Feedback, Program, PurchaseEntry, Reward, Task, User,
-                     ShopOffer, ShopOfferItem, can_manage, new_shop_code)
+                     ShopOffer, ShopOfferItem, ShopFollow, can_manage, new_shop_code)
 from .notify import announce_shop_customers
 from .serializers import (BusinessSerializer, CoinPurchaseSubmitSerializer, EntrySerializer, ProgramSerializer,
                           ShopOfferSerializer)
@@ -146,8 +146,10 @@ def discover_shops(request):
         lat = lng = None
     out = []
     joined_ids = set()
+    followed_ids = set()
     if request.user.is_authenticated:
         joined_ids = set(request.user.profiles.filter(hidden_from_customer=False).values_list("business_id", flat=True))
+        followed_ids = set(request.user.shop_follows.values_list("business_id", flat=True))
     businesses = (
         list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items").order_by("name")[:200])
         + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items").order_by("category", "name")[:50])
@@ -195,6 +197,29 @@ def discover_shops(request):
             dlat, dlng = (biz.lat - lat) * rad, (biz.lng - lng) * rad
             a = math.sin(dlat / 2) ** 2 + math.cos(lat * rad) * math.cos(biz.lat * rad) * math.sin(dlng / 2) ** 2
             distance_km = 6371 * 2 * math.atan2(math.sqrt(a), math.sqrt(max(0, 1 - a)))
+        active_offers = []
+        for offer in biz.offers.all():
+            if not offer.active or (offer.ends_on and offer.ends_on < today):
+                continue
+            items = [{
+                "name": item.name,
+                "price": str(item.price),
+                "offer_price": str(item.offer_price),
+                "image_url": item.image.url if item.image else "",
+            } for item in offer.items.all()[:4]]
+            active_offers.append({
+                "id": offer.id,
+                "title": offer.title,
+                "offer_type": offer.offer_type,
+                "value": str(offer.value),
+                "ends_on": offer.ends_on.isoformat() if offer.ends_on else None,
+                "items": items,
+            })
+        spin_available = biz.spin_wheels.filter(
+            active=True,
+        ).filter(Q(start_date__isnull=True) | Q(start_date__lte=today)).filter(
+            Q(end_date__isnull=True) | Q(end_date__gte=today)
+        ).exists()
         out.append({
             "name": biz.name, "category": biz.category, "tagline": biz.tagline,
             "category_label": category["label"], "category_label_hi": category["hi"],
@@ -203,6 +228,10 @@ def discover_shops(request):
             "logo_url": biz.logo.url if biz.logo else "", "lat": biz.lat, "lng": biz.lng,
             "distance_km": round(distance_km, 1) if distance_km is not None else None,
             "joined": biz.id in joined_ids,
+            "followed": biz.id in followed_ids,
+            "banner_image_url": biz.banner_image.url if biz.banner_image else "",
+            "active_offers": active_offers,
+            "spin_available": spin_available,
             "chai_enabled": settings.CHAI_INVITE_ENABLED,
             "chai_bonus_coins": chai_bonus,
             "chai_invite_radius_km": chai_radius,
@@ -210,11 +239,31 @@ def discover_shops(request):
             "rating_count": rating["count"] if rating else 0,
             "matched_items": matched_items,
         })
-    if lat is not None and lng is not None:
+    if str(request.GET.get("latest", "")).strip() == "1":
+        try:
+            limit = int(str(request.GET.get("limit", "5")).strip() or "5")
+        except (TypeError, ValueError):
+            limit = 5
+        limit = max(1, min(limit, 5))
+        out.sort(key=lambda row: max((offer["id"] for offer in row["active_offers"]), default=0), reverse=True)
+        out = out[:limit]
+    elif lat is not None and lng is not None:
         out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] if x["distance_km"] is not None else 0, x["name"]))
     categories = [{"key": key, "label": data["label"], "label_hi": data["hi"], "emoji": data["emoji"]}
                   for key, data in blueprints.BLUEPRINTS.items()]
     return Response({"shops": out, "categories": categories})
+
+
+@api_view(["POST", "DELETE"])
+def shop_follow(request, code):
+    biz = get_object_or_404(Business, shop_code=code, status="active")
+    if not biz.is_live:
+        raise ValidationError("This shop is not taking customers right now.")
+    if request.method == "DELETE":
+        ShopFollow.objects.filter(user=request.user, business=biz).delete()
+        return Response({"followed": False})
+    follow, _ = ShopFollow.objects.get_or_create(user=request.user, business=biz)
+    return Response({"followed": True, "followers": biz.followers.count()})
 
 
 @api_view(["GET"])

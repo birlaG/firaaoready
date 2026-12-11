@@ -298,6 +298,8 @@
         } catch (e) { /* Location is optional. */ }
       }
       const params = new URLSearchParams();
+      params.set('latest', '1');
+      params.set('limit', '5');
       if (lat != null && lng != null) { params.set('lat', lat); params.set('lng', lng); }
       const result = await api('shops/discover/?' + params.toString());
       const shops = (result.shops || [])
