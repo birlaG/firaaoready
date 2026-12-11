@@ -351,14 +351,19 @@
               : null,
             offer.ends_on ? h('small', t('Valid till {d}', { d: FX.fmtDate(offer.ends_on) })) : null)
           : null;
-        const actions = h('div.row.wrap.local-offer-actions',
-          h('a.btn', { href: '#/shop/' + shop.shop_code }, t('View shop')),
-          shop.spin_available ? h('a.btn.ghost', { href: '#/shop/' + shop.shop_code + '?tab=spin' }, '🎯 ' + t('Spin & Win')) : null);
-        return h('article.local-offer-card', media,
+        const card = h('article.local-offer-card', { role: 'link', tabindex: '0', 'aria-label': t('View offers from {shop}', { shop: shop.name }), onclick: e => {
+          if (e.target.closest('button')) return;
+          location.hash = '/shop/' + shop.shop_code + '?tab=offers&item=' + encodeURIComponent(offer?.items?.[0]?.name || '');
+        }, onkeydown: e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            location.hash = '/shop/' + shop.shop_code + '?tab=offers&item=' + encodeURIComponent(offer?.items?.[0]?.name || '');
+          }
+        }}, media,
           h('div.local-offer-overlay'),
           h('div.local-offer-content', h('div.row.between', h('div.local-offer-shop', h('b', shop.name), h('div.local-offer-meta', ratingSummary(shop), distance)), follow),
-            offerCopy,
-            actions));
+            offerCopy));
+        return card;
       }));
       let loopReset = false;
       feed.addEventListener('scroll', () => {

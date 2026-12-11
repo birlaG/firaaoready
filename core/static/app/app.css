@@ -1854,7 +1854,9 @@ input,select,textarea{max-width:100%}
 .local-offers-heading .iconbtn{width:38px;height:38px;min-width:38px;border:1px solid #e7e7ea;background:#fff;color:var(--ink)}
 .local-offers-feed{height:calc(100dvh - 58px - var(--tabs) - 82px - env(safe-area-inset-bottom));min-height:360px;overflow-y:auto;overscroll-behavior-y:contain;scroll-snap-type:y mandatory;scrollbar-width:none;border-radius:10px;background:#111827}
 .local-offers-feed::-webkit-scrollbar{display:none}
-.local-offer-card{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always;color:#fff;background:#111827}
+.local-offer-card{position:relative;width:100%;height:100%;min-height:360px;overflow:hidden;scroll-snap-align:start;scroll-snap-stop:always;color:#fff;background:#111827;cursor:pointer;outline:none}
+.local-offer-card:focus-visible{box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 6px var(--brand)}
+.local-offer-card:active .local-offer-media img{transform:scale(.985)}
 .local-offer-media,.local-offer-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .local-offer-placeholder{display:grid;width:100%;height:100%;place-items:center;background:linear-gradient(145deg,#eef2ff,#f8fafc);font-size:64px}
 .local-offer-overlay{position:absolute;inset:0;background:linear-gradient(180deg,#11182799 0%,transparent 34%,transparent 42%,#111827ed 100%)}
@@ -1875,8 +1877,6 @@ input,select,textarea{max-width:100%}
 .local-offer-list{display:flex;gap:5px;width:100%;overflow:hidden;margin-top:1px}
 .local-offer-list span{min-width:0;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;border:1px solid #ffffff55;border-radius:999px;background:#11182755;font-size:10px;font-weight:700}
 .local-offer-copy small{color:#fff}
-.local-offer-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px}
-.local-offer-actions .btn{width:100%;min-width:0;white-space:nowrap}
 .local-offer-empty{display:grid;place-items:center;height:100%;min-height:360px;background:#f8fafc;color:var(--ink)}
 .local-offer-empty .empty{max-width:280px}
 @media(max-width:860px){
@@ -1891,7 +1891,6 @@ input,select,textarea{max-width:100%}
   .local-offer-card{min-height:360px}
   .local-offer-content{gap:6px;padding:14px}
   .local-offer-copy h2{font-size:20px}
-  .local-offer-actions .btn{width:100%;min-width:0;padding-inline:4px;font-size:10px}
 }
 .app-screen .shopcard::after{display:none}
 .app-screen .shopcard .logo-s{border:1px solid #e7e7ea;border-radius:50%;background:var(--brand-s);color:var(--brand-d)}
