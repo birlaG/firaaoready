@@ -301,13 +301,27 @@
       if (lat != null && lng != null) { params.set('lat', lat); params.set('lng', lng); }
       const result = await api('shops/discover/?' + params.toString());
       const shops = (result.shops || [])
-        .filter(shop => shop.banner_image_url || shop.active_offers?.length || shop.spin_available);
+        .filter(shop => shop.banner_image_url || shop.active_offers?.length || shop.spin_available)
+        .sort((a, b) => Number(b.followed) - Number(a.followed)
+          || Number(b.rating_average || 0) - Number(a.rating_average || 0)
+          || (a.distance_km == null) - (b.distance_km == null)
+          || Number(a.distance_km || 0) - Number(b.distance_km || 0));
       if (!shops.length) {
         feed.replaceChildren(h('article.local-offer-card.local-offer-empty', empty('No local offers yet', 'Nearby shops can publish offers and Spin & Win wheels here.')));
         return shell;
       }
-      feed.replaceChildren(...shops.map(shop => {
-        const offer = shop.active_offers && shop.active_offers[0];
+      const reelItems = [];
+      shops.forEach(shop => {
+        const offers = (shop.active_offers || []).slice(0, 5);
+        if (offers.length) offers.forEach((offer, index) => reelItems.push({ shop, offer, index }));
+        else reelItems.push({ shop, offer: null, index: 0 });
+      });
+      reelItems.push(...reelItems.map(item => {
+        const offers = item.shop.active_offers || [];
+        const nextOffer = offers.length ? offers[(item.index + 1) % offers.length] : null;
+        return { shop: item.shop, offer: nextOffer, index: (item.index + 1) % Math.max(1, offers.length) };
+      }));
+      feed.replaceChildren(...reelItems.map(({ shop, offer }) => {
         const offerLabel = offer
           ? offer.offer_type === 'percent_off' ? Number(offer.value) + '% off'
             : offer.offer_type === 'fixed_price' ? t('Fixed price') : offer.offer_type === 'bogo' ? t('Buy 1 get 1') : t('Special offer')
@@ -320,6 +334,7 @@
           follow.textContent = t(shop.followed ? 'Following' : 'Follow');
           follow.classList.toggle('ghost', shop.followed);
           follow.setAttribute('aria-pressed', String(shop.followed));
+          setTimeout(() => FX.render(false), 180);
         } }, t(shop.followed ? 'Following' : 'Follow'));
         if (shop.followed) follow.classList.add('ghost');
         const itemImage = offer?.items?.[0]?.image_url;
@@ -341,10 +356,20 @@
           shop.spin_available ? h('a.btn.ghost', { href: '#/shop/' + shop.shop_code + '?tab=spin' }, '🎯 ' + t('Spin & Win')) : null);
         return h('article.local-offer-card', media,
           h('div.local-offer-overlay'),
-          h('div.local-offer-content', h('div.row.between', h('div.local-offer-shop', h('b', shop.name), distance), follow),
+          h('div.local-offer-content', h('div.row.between', h('div.local-offer-shop', h('b', shop.name), h('div.local-offer-meta', ratingSummary(shop), distance)), follow),
             offerCopy,
             actions));
       }));
+      let loopReset = false;
+      feed.addEventListener('scroll', () => {
+        if (loopReset || reelItems.length < 2) return;
+        const reachedEnd = feed.scrollTop + feed.clientHeight >= feed.scrollHeight - feed.clientHeight * 0.35;
+        if (reachedEnd) {
+          loopReset = true;
+          feed.scrollTo({ top: 0, behavior: 'smooth' });
+          setTimeout(() => { loopReset = false; }, 700);
+        }
+      }, { passive: true });
       return shell;
     } catch (e) {
       feed.replaceChildren(h('article.local-offer-card.local-offer-empty', h('p.err', e.message)));
@@ -437,7 +462,29 @@
     }));
   }
 
-  function head(biz) {
+  function shopFollowButton(biz) {
+    if (!biz.shop_code) return null;
+    const button = h('button.btn.sm.shop-follow-button', { type: 'button', 'aria-pressed': String(Boolean(biz.followed)), onclick: async e => {
+      if (S.role !== 'customer') {
+        modal(t('Log in'), FX.authScreen({ mode: 'login' }).querySelector('.form'));
+        return;
+      }
+      busy(e.currentTarget, async () => {
+        const method = biz.followed ? 'DELETE' : 'POST';
+        const data = await api('shops/' + encodeURIComponent(biz.shop_code) + '/follow/', method, {});
+        biz.followed = data.followed;
+        biz.followers_count = data.followers;
+        button.textContent = t(biz.followed ? 'Following' : 'Follow');
+        button.classList.toggle('ghost', biz.followed);
+        button.setAttribute('aria-pressed', String(biz.followed));
+        toast(t(biz.followed ? 'Shop followed' : 'Shop unfollowed'));
+      });
+    } }, t(biz.followed ? 'Following' : 'Follow'));
+    if (biz.followed) button.classList.add('ghost');
+    return button;
+  }
+
+  function head(biz, me) {
     const c = FX.shopVars(biz.brand_color);
     const hasLocation = biz.lat != null && biz.lng != null && Number.isFinite(Number(biz.lat)) && Number.isFinite(Number(biz.lng));
     const directionsUrl = biz.maps_url || (hasLocation ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(biz.lat + ',' + biz.lng) : '');
@@ -457,8 +504,10 @@
     return h('div.stack', h('div.shophead', { style: c },
       h('div.shophead-main', h('div.logo-s', biz.logo_url ? h('img', { src: biz.logo_url, alt: '' }) : h('span.category-emoji', biz.category_emoji || FX.initial(biz.name))),
         h('div.grow', h('h1', biz.name), h('div.row.wrap', h('div.small', FX.lang === 'hi' ? biz.category_label_hi : biz.category_label),
-          biz.is_demo ? h('span.pill.info', FX.lang === 'hi' ? 'डेमो' : 'DEMO') : null),
+          biz.is_demo ? h('span.pill.info', FX.lang === 'hi' ? 'डेमो' : 'DEMO') : null,
+          me && me.tier ? tierPill(me.tier.tier) : null),
         ratingSummary(biz), biz.tagline ? h('div.small', biz.tagline) : null, biz.address ? h('div.small.muted', biz.address) : null)),
+      shopFollowButton(biz),
       contactActions),
       biz.is_demo ? h('div.banner.blue', '🧪 ' + (FX.lang === 'hi'
         ? 'डेमो दुकान: ऑफ़र, कीमतें और इनाम उदाहरण हैं। अनुरोध किसी वास्तविक दुकान को नहीं भेजे जाते।'
@@ -493,7 +542,7 @@
     draw();
     watchPending(biz, me);
     const ti = me.tier;
-    return h('div.stack.l', { style: Object.assign({ maxWidth: '760px', margin: '0 auto', width: '100%' }, FX.shopVars(biz.brand_color)) }, head(biz), socialFollowCard(biz, me), offerCatalog(biz, code, me), focusCard(biz, me, goTab),
+    return h('div.stack.l', { style: Object.assign({ maxWidth: '760px', margin: '0 auto', width: '100%' }, FX.shopVars(biz.brand_color)) }, head(biz, me), socialFollowCard(biz, me), offerCatalog(biz, code, me), focusCard(biz, me, goTab),
       h('div.card.row.between.wrap', h('div.row', tierPill(ti.tier), h('div', h('div.bold', t('{n} visits', { n: ti.visits })), ti.perk ? h('small.muted', ti.perk) : null)),
         ti.next ? h('small.muted', t('{n} more visits to {tier}', { n: ti.to_next, tier: t(ti.next === 'gold' ? 'Gold' : 'Silver') }) + (ti.next_perk ? ': ' + ti.next_perk : '')) : h('small.muted', t('Top tier reached')),
         streakView(me)),

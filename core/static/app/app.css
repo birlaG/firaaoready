@@ -297,6 +297,8 @@ input[type=color]{padding:3px;width:56px}
 .shophead .logo-s img{width:100%;height:100%;object-fit:cover}
 .shophead-main{display:flex;gap:14px;align-items:center;min-width:0}
 .shophead-main .grow{min-width:0;overflow-wrap:anywhere}
+.shop-follow-button{align-self:flex-start;min-height:36px!important;padding:7px 12px!important;border:1px solid #ffffffa8!important;border-radius:999px!important;background:#fff!important;color:var(--brand)!important;font-size:12px!important;font-weight:800!important;box-shadow:0 6px 18px #11182718!important}
+.shop-follow-button.ghost{background:#ffffff18!important;color:#fff!important}
 .shop-rating{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:calc(12px * var(--font-scale, .8));margin:2px 0}
 .shop-rating .stars.ro{font-size:calc(14px * var(--font-scale, .8))}
 .shop-rating+.shop-category{margin-left:6px}
@@ -1859,6 +1861,9 @@ input,select,textarea{max-width:100%}
 .local-offer-content{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:14px}
 .local-offer-shop{display:grid;gap:2px;min-width:0;text-shadow:0 1px 4px #000}
 .local-offer-shop b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.local-offer-meta{display:flex;align-items:center;gap:7px}
+.local-offer-meta .shop-rating{margin:0;color:#fff;text-shadow:0 1px 4px #000}
+.local-offer-meta .shop-rating .stars.ro{color:#ffd166}
 .local-offer-distance{width:max-content;font-size:11px;color:#fff}
 .local-offer-content .row.between{align-items:flex-start}
 .local-offer-content .btn{min-height:38px;padding:7px 10px;font-size:12px;border-color:#ffffff55;background:#fff;color:#111827}
@@ -1882,6 +1887,7 @@ input,select,textarea{max-width:100%}
   .local-offers-heading{margin-bottom:6px}
   .local-offers-heading h1{font-size:21px}
   .local-offers-feed{height:calc(100dvh - 58px - var(--tabs) - 76px - env(safe-area-inset-bottom));min-height:360px;border-radius:8px}
+  .local-offer-meta{display:flex;align-items:center;gap:7px}
   .local-offer-card{min-height:360px}
   .local-offer-content{gap:6px;padding:14px}
   .local-offer-copy h2{font-size:20px}

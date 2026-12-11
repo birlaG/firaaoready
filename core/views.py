@@ -239,7 +239,15 @@ def discover_shops(request):
             "rating_count": rating["count"] if rating else 0,
             "matched_items": matched_items,
         })
-    if lat is not None and lng is not None:
+    followed_codes = {biz.shop_code for biz in businesses if biz.id in followed_ids}
+    if followed_ids:
+        out.sort(key=lambda x: (
+            0 if x["shop_code"] in followed_codes else 1,
+            x["distance_km"] is None,
+            x["distance_km"] if x["distance_km"] is not None else 0,
+            x["name"],
+        ))
+    elif lat is not None and lng is not None:
         out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] if x["distance_km"] is not None else 0, x["name"]))
     categories = [{"key": key, "label": data["label"], "label_hi": data["hi"], "emoji": data["emoji"]}
                   for key, data in blueprints.BLUEPRINTS.items()]
@@ -316,6 +324,8 @@ def public_business(request, code):
     data["category_label"] = category["label"]
     data["category_label_hi"] = category["hi"]
     data["category_emoji"] = category["emoji"]
+    data["followed"] = bool(request.user.is_authenticated and ShopFollow.objects.filter(user=request.user, business=biz).exists())
+    data["followers_count"] = biz.followers.count()
     rating = Feedback.objects.filter(profile__business=biz).filter(
         Q(entry__status="approved") | Q(booking__status="completed")
     ).aggregate(average=Avg("rating"), count=Count("id"))
