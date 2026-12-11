@@ -245,7 +245,10 @@ def discover_shops(request):
         except (TypeError, ValueError):
             limit = 5
         limit = max(1, min(limit, 5))
-        out.sort(key=lambda row: max((offer["id"] for offer in row["active_offers"]), default=0), reverse=True)
+        out.sort(key=lambda row: (
+            1 if row["is_demo"] else 0,
+            -max((offer["id"] for offer in row["active_offers"]), default=0),
+        ))
         out = out[:limit]
     elif lat is not None and lng is not None:
         out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] if x["distance_km"] is not None else 0, x["name"]))

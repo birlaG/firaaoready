@@ -304,11 +304,6 @@
       const result = await api('shops/discover/?' + params.toString());
       const shops = (result.shops || [])
         .filter(shop => shop.banner_image_url || shop.active_offers?.length || shop.spin_available)
-        .sort((a, b) => {
-          const aLatest = a.active_offers?.[0]?.id || 0;
-          const bLatest = b.active_offers?.[0]?.id || 0;
-          return bLatest - aLatest;
-        })
         .slice(0, 5);
       if (!shops.length) {
         feed.replaceChildren(h('article.local-offer-card.local-offer-empty', empty('No local offers yet', 'Nearby shops can publish offers and Spin & Win wheels here.')));
