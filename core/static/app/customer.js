@@ -337,7 +337,9 @@
           setTimeout(() => FX.render(false), 180);
         } }, t(shop.followed ? 'Following' : 'Follow'));
         if (shop.followed) follow.classList.add('ghost');
-        const itemImage = offer?.items?.[0]?.image_url;
+        const firstItem = offer?.items?.[0];
+        const galleryImage = firstItem?.media?.find(media => media.kind === 'image')?.url;
+        const itemImage = galleryImage || firstItem?.image_url;
         const media = h('div.local-offer-media', itemImage || shop.banner_image_url
           ? h('img', { src: itemImage || shop.banner_image_url, alt: offer?.items?.[0]?.name || shop.name, loading: 'lazy' })
           : h('div.local-offer-placeholder', h('span.category-emoji', shop.category_emoji || '🏪')));
@@ -456,8 +458,36 @@
               });
             }
           }, requested ? t('Request sent') : t('Request to buy')) : null;
-          return h('article.offer-customer-item', image,
-            h('div.offer-customer-copy', h('b.offer-item-name', item.name),
+          const openDetail = () => {
+            const gallery = (item.media || []).filter(media => media.kind === 'image').map(media => h('img.offer-detail-thumb', { src: media.url, alt: item.name, loading: 'lazy' }));
+            const hero = item.video
+              ? h('video.offer-detail-hero', { src: item.video, controls: true, preload: 'metadata', playsinline: true })
+              : h('img.offer-detail-hero', { src: (item.media && item.media[0] && item.media[0].kind === 'image' ? item.media[0].url : item.image) || '', alt: item.name });
+            const detailRequest = h('button.btn.gold.block', { type: 'button', onclick: () => {
+              requestModal.close();
+              if (!requested && requestButton) requestButton.click();
+            } }, requested ? t('Request sent') : t('Request to buy'));
+            const detail = h('div.offer-detail-modal.stack',
+              hero,
+              gallery.length ? h('div.offer-detail-gallery', ...gallery) : null,
+              h('div.offer-detail-copy', h('span.offer-badge', label), h('h2', item.name),
+                h('div.offer-price', discounted
+                  ? [h('b', FX.rupee(current)), h('del', FX.rupee(price)), savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null]
+                  : [h('b', FX.rupee(price)), h('span.offer-saving', t('Buy 1 get 1'))]),
+                item.description ? h('p.offer-detail-description', item.description) : h('p.muted', t('Details are available from the shop.')),
+                detailRequest));
+            const requestModal = modal(t('Offer details'), detail);
+          };
+          const hashItem = new URLSearchParams(location.hash.split('?')[1] || '').get('item');
+          const selected = hashItem && hashItem === item.name;
+          if (selected) setTimeout(() => document.querySelector('.offer-customer-item.selected')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250);
+          return h('article.offer-customer-item' + (selected ? '.selected' : ''), { role: 'button', tabindex: '0', onclick: e => {
+            if (e.target.closest('button')) return;
+            openDetail();
+          }, onkeydown: e => {
+            if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openDetail(); }
+          }}, image,
+            h('div.offer-customer-copy', h('b.offer-item-name', item.name), item.description ? h('p.offer-item-description', item.description) : null,
               h('div.offer-price', discounted
                 ? [h('b', FX.rupee(current)), h('del', FX.rupee(price)),
                   savings > 0 ? h('span.offer-saving', t('Save {a}', { a: FX.rupee(savings) })) : null]

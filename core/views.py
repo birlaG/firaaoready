@@ -151,8 +151,8 @@ def discover_shops(request):
         joined_ids = set(request.user.profiles.filter(hidden_from_customer=False).values_list("business_id", flat=True))
         followed_ids = set(request.user.shop_follows.values_list("business_id", flat=True))
     businesses = (
-        list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items").order_by("name")[:200])
-        + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items").order_by("category", "name")[:50])
+        list(shops.filter(is_demo=False).select_related("owner").prefetch_related("offers__items__media").order_by("name")[:200])
+        + list(shops.filter(is_demo=True).select_related("owner").prefetch_related("offers__items__media").order_by("category", "name")[:50])
     )
     chai_bonus = (ChaiInviteSettings.objects.filter(pk=1).values_list("bonus_coins", flat=True).first() or 20
                   if settings.CHAI_INVITE_ENABLED else 0)
@@ -181,11 +181,15 @@ def discover_shops(request):
                     if offer_title_match or query.lower() in item.name.lower():
                         matched_items.append({
                             "name": item.name,
+                            "description": item.description,
                             "price": str(item.price),
                             "offer_price": str(item.offer_price),
                             "offer_type": offer.offer_type,
                             "title": offer.title,
                             "image_url": item.image.url if item.image else "",
+                            "video_url": item.video.url if item.video else "",
+                            "media": [{"kind": media.kind, "url": media.file.url, "position": media.position}
+                                      for media in item.media.all()],
                         })
                         if len(matched_items) >= 3:
                             break
@@ -203,9 +207,13 @@ def discover_shops(request):
                 continue
             items = [{
                 "name": item.name,
+                "description": item.description,
                 "price": str(item.price),
                 "offer_price": str(item.offer_price),
                 "image_url": item.image.url if item.image else "",
+                "video_url": item.video.url if item.video else "",
+                "media": [{"kind": media.kind, "url": media.file.url, "position": media.position}
+                          for media in item.media.all()],
             } for item in offer.items.all()[:4]]
             active_offers.append({
                 "id": offer.id,

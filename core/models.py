@@ -33,6 +33,11 @@ def _offer_image_path(instance, filename):
     return f"offers/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
 
 
+def _offer_media_path(instance, filename):
+    import os, uuid
+    return f"offer-media/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
+
+
 def _banner_image_path(instance, filename):
     import os, uuid
     return f"banners/{uuid.uuid4().hex}{os.path.splitext(filename)[1].lower()}"
@@ -115,12 +120,28 @@ class ShopOffer(models.Model):
 class ShopOfferItem(models.Model):
     offer = models.ForeignKey(ShopOffer, on_delete=models.CASCADE, related_name="items")
     name = models.CharField(max_length=120)
+    description = models.TextField(max_length=1000, blank=True)
     price = models.DecimalField(max_digits=10, decimal_places=2)
     offer_price = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     image = models.ImageField(upload_to=_offer_image_path, blank=True)
+    video = models.FileField(upload_to=_offer_media_path, blank=True)
 
     class Meta:
         ordering = ("id",)
+
+
+class ShopOfferMedia(models.Model):
+    TYPES = [("image", "Image"), ("video", "Video")]
+    item = models.ForeignKey(ShopOfferItem, on_delete=models.CASCADE, related_name="media")
+    kind = models.CharField(max_length=5, choices=TYPES)
+    file = models.FileField(upload_to=_offer_media_path)
+    position = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        ordering = ("position", "id")
+        constraints = [
+            models.UniqueConstraint(fields=("item", "position"), name="unique_offer_media_position"),
+        ]
 
 
 class Program(models.Model):

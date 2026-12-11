@@ -3,7 +3,7 @@ import re
 from urllib.parse import urlparse
 from rest_framework import serializers
 from .models import (AuditLog, Booking, Boost, Business, Feedback, Program, PurchaseEntry, Reward, Service,
-                     ShopOffer, ShopOfferItem, Task)
+                     ShopOffer, ShopOfferItem, ShopOfferMedia, Task)
 
 
 SOCIAL_URL_DOMAINS = {
@@ -90,15 +90,31 @@ class RewardSerializer(serializers.ModelSerializer):
                   "product_restrictions", "item_name", "original_price", "offer_price"]
 
 
+class ShopOfferMediaSerializer(serializers.ModelSerializer):
+    url = serializers.SerializerMethodField()
+
+    def get_url(self, obj):
+        return obj.file.url if obj.file else ""
+
+    class Meta:
+        model = ShopOfferMedia
+        fields = ["id", "kind", "url", "position"]
+
+
 class ShopOfferItemSerializer(serializers.ModelSerializer):
     image = serializers.SerializerMethodField()
+    video = serializers.SerializerMethodField()
+    media = ShopOfferMediaSerializer(many=True, read_only=True)
 
     def get_image(self, obj):
         return obj.image.url if obj.image else ""
 
+    def get_video(self, obj):
+        return obj.video.url if obj.video else ""
+
     class Meta:
         model = ShopOfferItem
-        fields = ["id", "name", "price", "offer_price", "image"]
+        fields = ["id", "name", "description", "price", "offer_price", "image", "video", "media"]
 
 
 class ShopOfferSerializer(serializers.ModelSerializer):

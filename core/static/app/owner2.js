@@ -34,12 +34,23 @@
       interestList);
     interestPanel.hidden = true;
     const rows = [];
-    const newItem = () => ({ name: inp({ maxlength: 120, ph: 'Item name' }), price: inp({ type: 'number', min: '0.01', step: '0.01', ph: 'Price (₹)' }), offerPrice: inp({ type: 'number', min: '0.01', step: '0.01', ph: 'Offer price (₹)' }), image: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }) });
+    const newItem = () => ({
+      name: inp({ maxlength: 120, ph: 'Item name' }),
+      description: h('textarea', { maxlength: 1000, rows: 3, placeholder: 'Details, size, condition, ingredients or important notes' }),
+      price: inp({ type: 'number', min: '0.01', step: '0.01', ph: 'Price (₹)' }),
+      offerPrice: inp({ type: 'number', min: '0.01', step: '0.01', ph: 'Offer price (₹)' }),
+      image: h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' }),
+      gallery: Array.from({ length: 4 }, () => h('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp' })),
+      video: h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime' }),
+    });
     const drawProducts = () => {
       products.replaceChildren(...rows.map((row, index) => h('div.offer-product.stack.s',
         field('Item name', row.name),
         h('div.g2', field('Price (₹)', row.price), type.value === 'fixed_price' ? field('Offer price (₹)', row.offerPrice) : null),
-        field('Image', row.image),
+        field('Description', row.description),
+        field('Cover image', row.image),
+        field('Gallery (up to 4 images)', h('div.offer-gallery-inputs', ...row.gallery.map((input, mediaIndex) => h('label.offer-gallery-input', h('span', t('Image {n}', { n: mediaIndex + 1 })), input)))),
+        field('Product video (optional, MP4/WebM/MOV)', row.video),
         rows.length > 1 ? FX.iconButton('trash', 'Remove item', { onclick: () => { rows.splice(index, 1); drawProducts(); } }) : null)));
     };
     const drawType = () => {
@@ -111,7 +122,7 @@
       }) : []));
     };
     const save = h('button.btn.lg.gold.block', { onclick: e => busy(e.target, async () => {
-      const items = rows.map(row => ({ name: row.name.value.trim(), price: row.price.value, offer_price: type.value === 'fixed_price' ? row.offerPrice.value : 0 }));
+      const items = rows.map(row => ({ name: row.name.value.trim(), description: row.description.value.trim(), price: row.price.value, offer_price: type.value === 'fixed_price' ? row.offerPrice.value : 0 }));
       if (items.some(item => !item.name || !item.price || (type.value === 'fixed_price' && !item.offer_price))) throw new Error(t('Enter a name and price for each item.'));
       const form = new FormData();
       form.append('offer_type', type.value);
@@ -119,7 +130,11 @@
       if (endsOn.value) form.append('ends_on', endsOn.value);
       form.append('value', type.value === 'percent_off' ? discount.value : 0);
       form.append('items', JSON.stringify(items));
-      rows.forEach((row, index) => { if (row.image.files[0]) form.append('image_' + index, row.image.files[0]); });
+      rows.forEach((row, index) => {
+        if (row.image.files[0]) form.append('image_' + index, row.image.files[0]);
+        if (row.video.files[0]) form.append('video_' + index, row.video.files[0]);
+        row.gallery.forEach((input, mediaIndex) => { if (input.files[0]) form.append('media_image_' + index + '_' + mediaIndex, input.files[0]); });
+      });
       await api('b/' + code() + '/offers/', 'POST', form);
       rows.splice(0, rows.length, newItem());
       offerTitle.value = ''; endsOn.value = '';

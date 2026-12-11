@@ -19,7 +19,7 @@ from . import blueprints, engage, services
 from .models import (AuditLog, Booking, Boost, Business, CoinAccount, CoinProgram, CoinRedemption, CoinReward,
                      CoinTransaction, CustomerProfile, Feedback, OfferInterest, PurchaseEntry, Reward, RewardGrant,
                      RewardRedemptionRequest, ScratchCampaign, ScratchTicket, Service, ShopOffer,
-                     ShopOfferItem, SocialFollowClaim, can_manage)
+                     ShopOfferItem, ShopOfferMedia, SocialFollowClaim, can_manage)
 from .notify import announce_shop_customers, push
 from .serializers import (BoostSerializer, BookingSerializer, FeedbackSerializer, ServiceSerializer,
                           ShopOfferSerializer)
@@ -77,6 +77,15 @@ def _offer_item_image(image):
         raise ValidationError("Product images must be 5 MB or smaller.")
     if image.content_type not in ("image/jpeg", "image/png", "image/webp"):
         raise ValidationError("Upload a JPEG, PNG or WebP product image.")
+
+
+def _offer_item_video(video):
+    if not video:
+        return
+    if video.size > 25 * 1024 * 1024:
+        raise ValidationError("Product videos must be 25 MB or smaller.")
+    if video.content_type not in ("video/mp4", "video/webm", "video/quicktime"):
+        raise ValidationError("Upload an MP4, WebM or MOV product video.")
 
 
 # --------------------------------------------------------------------------- session
@@ -532,14 +541,28 @@ def shop_offers(request, code):
             raise ValidationError("Set a fixed offer price no higher than the item price.")
         if offer_type != "fixed_price":
             offer_price = Decimal("0")
+        description = str(item.get("description", "")).strip()[:1000]
         image = request.FILES.get(f"image_{index}")
+        video = request.FILES.get(f"video_{index}")
         _offer_item_image(image)
-        cleaned.append((name, price, offer_price, image))
+        _offer_item_video(video)
+        gallery = []
+        for media_index in range(4):
+            gallery_image = request.FILES.get(f"media_image_{index}_{media_index}")
+            _offer_item_image(gallery_image)
+            if gallery_image:
+                gallery.append(("image", gallery_image))
+        cleaned.append((name, description, price, offer_price, image, video, gallery))
 
     with transaction.atomic():
         offer = ShopOffer.objects.create(business=biz, offer_type=offer_type, value=value, title=title, ends_on=ends_on)
-        for name, price, offer_price, image in cleaned:
-            ShopOfferItem.objects.create(offer=offer, name=name, price=price, offer_price=offer_price, image=image)
+        for name, description, price, offer_price, image, video, gallery in cleaned:
+            item = ShopOfferItem.objects.create(
+                offer=offer, name=name, description=description, price=price,
+                offer_price=offer_price, image=image, video=video,
+            )
+            for position, (kind, media_file) in enumerate(gallery):
+                ShopOfferMedia.objects.create(item=item, kind=kind, file=media_file, position=position)
     item_names = ", ".join(item[0] for item in cleaned[:3]) + (" and more" if len(cleaned) > 3 else "")
     offer_label = f"{value}% off" if offer_type == "percent_off" else (
         "fixed-price" if offer_type == "fixed_price" else "buy-one-get-one"
@@ -558,9 +581,12 @@ def shop_offer_detail(request, code, pk):
     offer = get_object_or_404(ShopOffer, pk=pk, business=biz)
     if request.method == "DELETE":
         images = list(offer.items.exclude(image="").values_list("image", flat=True))
+        videos = list(offer.items.exclude(video="").values_list("video", flat=True))
+        media_files = list(offer.items.values_list("media__file", flat=True).exclude(media__file=""))
         offer.delete()
-        for image in images:
-            default_storage.delete(image)
+        for file_name in images + videos + media_files:
+            if file_name:
+                default_storage.delete(file_name)
         return Response(status=204)
     changed = []
     if "active" in request.data:
@@ -589,11 +615,14 @@ def shop_offer_item_detail(request, code, pk):
     )
     offer = item.offer
     image = item.image.name if item.image else ""
+    video = item.video.name if item.video else ""
+    media_files = [media.file.name for media in item.media.all() if media.file]
     item.delete()
     if not offer.items.exists():
         offer.delete()
-    if image:
-        default_storage.delete(image)
+    for file_name in ([image] if image else []) + ([video] if video else []) + media_files:
+        if file_name:
+            default_storage.delete(file_name)
     return Response(status=204)
 
 
