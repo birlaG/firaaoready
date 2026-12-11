@@ -180,6 +180,15 @@ class CustomerProfile(models.Model):  # one global login, separate profile per b
         unique_together = ("user", "business")
 
 
+class ShopFollow(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="shop_follows")
+    business = models.ForeignKey(Business, on_delete=models.CASCADE, related_name="followers")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=("user", "business"), name="unique_shop_follow")]
+
+
 class OfferInterest(models.Model):
     STATUSES = [("new", "New"), ("contacted", "Contacted"), ("closed", "Closed")]
     profile = models.ForeignKey(CustomerProfile, on_delete=models.CASCADE, related_name="offer_interests")

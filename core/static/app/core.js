@@ -644,7 +644,7 @@
 
   /* ---------------- layout + nav ---------------- */
   const NAV = {
-    customer: [['', 'Home', 'home'], ['rewards', 'Rewards', 'gift'], ['scan', 'Scan', 'scan'], ['bookings', 'Bookings', 'cal'], ['account', 'Account', 'user']],
+    customer: [['', 'Home', 'home'], ['offers', 'Local offers', 'mega'], ['scan', 'Scan', 'scan'], ['rewards', 'Rewards', 'gift'], ['account', 'Account', 'user']],
     staff: [['', 'Queue', 'check'], ['bookings', 'Bookings', 'cal'], ['counter', 'Counter code', 'scan'], ['account', 'Account', 'user']],
     vendor: [['', 'Dashboard', 'home'], ['kit', 'Marketing kit', 'mega'], ['statements', 'Earnings', 'card'], ['account', 'Account', 'user']],
     owner: [['', 'Today', 'home'], ['customers', 'Customers', 'users'], ['rewards', 'Rewards', 'gift'], ['campaigns', 'Offers', 'mega'],

@@ -10,6 +10,7 @@ urlpatterns = [
     path("b/<str:code>/", v.public_business),
     path("shops/discover/", v.discover_shops),
     path("shops/ads/", v.advertising_shops),
+    path("shops/<str:code>/follow/", v.shop_follow),
     path("b/<str:code>/qr.png", v.business_qr),
     path("b/<str:code>/spin-qr.png", sv.spin_qr),
     path("b/<str:code>/regenerate-qr/", v.regenerate_qr),
