@@ -239,18 +239,7 @@ def discover_shops(request):
             "rating_count": rating["count"] if rating else 0,
             "matched_items": matched_items,
         })
-    if str(request.GET.get("latest", "")).strip() == "1":
-        try:
-            limit = int(str(request.GET.get("limit", "5")).strip() or "5")
-        except (TypeError, ValueError):
-            limit = 5
-        limit = max(1, min(limit, 5))
-        out.sort(key=lambda row: (
-            1 if row["is_demo"] else 0,
-            -max((offer["id"] for offer in row["active_offers"]), default=0),
-        ))
-        out = out[:limit]
-    elif lat is not None and lng is not None:
+    if lat is not None and lng is not None:
         out.sort(key=lambda x: (x["distance_km"] is None, x["distance_km"] if x["distance_km"] is not None else 0, x["name"]))
     categories = [{"key": key, "label": data["label"], "label_hi": data["hi"], "emoji": data["emoji"]}
                   for key, data in blueprints.BLUEPRINTS.items()]

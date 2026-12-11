@@ -1867,6 +1867,8 @@ input,select,textarea{max-width:100%}
 .local-offer-copy{display:grid;gap:4px;margin:0;text-shadow:0 1px 5px #000}
 .local-offer-copy h2{margin:0;font-size:calc(22px * var(--font-scale,1));line-height:1.12;letter-spacing:0}
 .local-offer-copy p{margin:0;font-size:calc(13px * var(--font-scale,1))}
+.local-offer-list{display:flex;gap:5px;width:100%;overflow:hidden;margin-top:1px}
+.local-offer-list span{min-width:0;max-width:32%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 6px;border:1px solid #ffffff55;border-radius:999px;background:#11182755;font-size:10px;font-weight:700}
 .local-offer-copy small{color:#fff}
 .local-offer-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:2px}
 .local-offer-actions .btn{width:100%;min-width:0;white-space:nowrap}

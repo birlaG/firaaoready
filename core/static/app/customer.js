@@ -298,13 +298,10 @@
         } catch (e) { /* Location is optional. */ }
       }
       const params = new URLSearchParams();
-      params.set('latest', '1');
-      params.set('limit', '5');
       if (lat != null && lng != null) { params.set('lat', lat); params.set('lng', lng); }
       const result = await api('shops/discover/?' + params.toString());
       const shops = (result.shops || [])
-        .filter(shop => shop.banner_image_url || shop.active_offers?.length || shop.spin_available)
-        .slice(0, 5);
+        .filter(shop => shop.banner_image_url || shop.active_offers?.length || shop.spin_available);
       if (!shops.length) {
         feed.replaceChildren(h('article.local-offer-card.local-offer-empty', empty('No local offers yet', 'Nearby shops can publish offers and Spin & Win wheels here.')));
         return shell;
@@ -330,9 +327,13 @@
           ? h('img', { src: itemImage || shop.banner_image_url, alt: offer?.items?.[0]?.name || shop.name, loading: 'lazy' })
           : h('div.local-offer-placeholder', h('span.category-emoji', shop.category_emoji || '🏪')));
         const distance = shop.distance_km != null ? h('span.local-offer-distance', shop.distance_km < 1 ? '< 1 km' : shop.distance_km + ' km') : null;
+        const visibleOffers = (shop.active_offers || []).slice(0, 5);
         const offerCopy = offer
           ? h('div.local-offer-copy', h('span.local-offer-badge', offerLabel), offer.title ? h('h2', offer.title) : null,
             offer.items[0] ? h('p', offer.items[0].name + (Number(offer.items[0].offer_price) > 0 ? ' · ' + FX.rupee(offer.items[0].offer_price) : '')) : null,
+            visibleOffers.length > 1
+              ? h('div.local-offer-list', ...visibleOffers.slice(1).map(item => h('span', item.title || (item.offer_type === 'percent_off' ? Number(item.value) + '% off' : t('Special offer')))))
+              : null,
             offer.ends_on ? h('small', t('Valid till {d}', { d: FX.fmtDate(offer.ends_on) })) : null)
           : null;
         const actions = h('div.row.wrap.local-offer-actions',
