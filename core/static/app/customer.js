@@ -264,7 +264,7 @@
     discover();
     const hr = new Date().getHours(), hello = hr < 12 ? 'Good morning' : hr < 17 ? 'Good afternoon' : 'Good evening';
     const name = (S.user && S.user.name) || '';
-    const tileItems = [['🏪', 'Add shop', () => { code.focus(); code.scrollIntoView({ behavior: 'smooth', block: 'center' }); }], ['🎁', 'My rewards', '#/rewards', w.total_rewards || null], ['🔔', 'Alerts', FX.inbox, S.unread || null], ['👤', 'Account', '#/account']];
+    const tileItems = [['🏪', 'Add shop', () => { code.focus(); code.scrollIntoView({ behavior: 'smooth', block: 'center' }); }], ['🎁', 'My rewards', '#/rewards', w.total_rewards || null], ['�', 'Bookings', '#/bookings'], ['🔔', 'Alerts', FX.inbox, S.unread || null]];
     const tiles = FX.tiles(tileItems);
     const chaiAction = S.user && S.user.chai_enabled ? h('a.chai-home-cta', { href: '#/chai' },
       h('span.chai-home-icon', '🍵'),
@@ -286,6 +286,74 @@
       h('div.card.stack', h('div', h('h3', t('Support OFFLet')), h('p.muted.small', t('OFFLet is free for customers. Your voluntary support helps keep it available.'))),
         FX.donationButton('OFFLet is free for customers. Your voluntary support helps keep it available.')));
   };
+  R.offers = async function () {
+    const feed = h('div.local-offers-feed');
+    const shell = h('div.local-offers-template', h('div.local-offers-heading', h('div', h('h1', t('Local offers')), h('p.muted', t('Offers and Spin & Win near you'))), h('button.iconbtn', { type: 'button', 'aria-label': t('Refresh local offers'), title: t('Refresh'), onclick: () => FX.render(true) }, '↻')), feed);
+    try {
+      let lat = null, lng = null;
+      if (navigator.geolocation) {
+        try {
+          const position = await new Promise((resolve, reject) => navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000, maximumAge: 300000 }));
+          lat = position.coords.latitude; lng = position.coords.longitude;
+        } catch (e) { /* Location is optional. */ }
+      }
+      const params = new URLSearchParams();
+      if (lat != null && lng != null) { params.set('lat', lat); params.set('lng', lng); }
+      const result = await api('shops/discover/?' + params.toString());
+      const shops = (result.shops || [])
+        .filter(shop => shop.banner_image_url || shop.active_offers?.length || shop.spin_available)
+        .sort((a, b) => {
+          const aLatest = a.active_offers?.[0]?.id || 0;
+          const bLatest = b.active_offers?.[0]?.id || 0;
+          return bLatest - aLatest;
+        })
+        .slice(0, 5);
+      if (!shops.length) {
+        feed.replaceChildren(h('article.local-offer-card.local-offer-empty', empty('No local offers yet', 'Nearby shops can publish offers and Spin & Win wheels here.')));
+        return shell;
+      }
+      feed.replaceChildren(...shops.map(shop => {
+        const offer = shop.active_offers && shop.active_offers[0];
+        const offerLabel = offer
+          ? offer.offer_type === 'percent_off' ? Number(offer.value) + '% off'
+            : offer.offer_type === 'fixed_price' ? t('Fixed price') : offer.offer_type === 'bogo' ? t('Buy 1 get 1') : t('Special offer')
+          : null;
+        const follow = h('button.btn.sm', { type: 'button', 'aria-pressed': String(Boolean(shop.followed)), onclick: async e => {
+          e.preventEvent?.();
+          const method = shop.followed ? 'DELETE' : 'POST';
+          const data = await api('shops/' + encodeURIComponent(shop.shop_code) + '/follow/', method, {});
+          shop.followed = data.followed;
+          follow.textContent = t(shop.followed ? 'Following' : 'Follow');
+          follow.classList.toggle('ghost', shop.followed);
+          follow.setAttribute('aria-pressed', String(shop.followed));
+        } }, t(shop.followed ? 'Following' : 'Follow'));
+        if (shop.followed) follow.classList.add('ghost');
+        const itemImage = offer?.items?.[0]?.image_url;
+        const media = h('div.local-offer-media', itemImage || shop.banner_image_url
+          ? h('img', { src: itemImage || shop.banner_image_url, alt: offer?.items?.[0]?.name || shop.name, loading: 'lazy' })
+          : h('div.local-offer-placeholder', h('span.category-emoji', shop.category_emoji || '🏪')));
+        const distance = shop.distance_km != null ? h('span.local-offer-distance', shop.distance_km < 1 ? '< 1 km' : shop.distance_km + ' km') : null;
+        const offerCopy = offer
+          ? h('div.local-offer-copy', h('span.local-offer-badge', offerLabel), offer.title ? h('h2', offer.title) : null,
+            offer.items[0] ? h('p', offer.items[0].name + (Number(offer.items[0].offer_price) > 0 ? ' · ' + FX.rupee(offer.items[0].offer_price) : '')) : null,
+            offer.ends_on ? h('small', t('Valid till {d}', { d: FX.fmtDate(offer.ends_on) })) : null)
+          : null;
+        const actions = h('div.row.wrap.local-offer-actions',
+          h('a.btn', { href: '#/shop/' + shop.shop_code }, t('View shop')),
+          shop.spin_available ? h('a.btn.ghost', { href: '#/shop/' + shop.shop_code + '?tab=spin' }, '🎯 ' + t('Spin & Win')) : null);
+        return h('article.local-offer-card', media,
+          h('div.local-offer-overlay'),
+          h('div.local-offer-content', h('div.row.between', h('div.local-offer-shop', h('b', shop.name), distance), follow),
+            offerCopy,
+            actions));
+      }));
+      return shell;
+    } catch (e) {
+      feed.replaceChildren(h('article.local-offer-card.local-offer-empty', h('p.err', e.message)));
+      return shell;
+    }
+  };
+
   R.shop = async function (args) {
     const [codeAndQuery = ''] = args;
     const [code, query = ''] = codeAndQuery.split('?');

@@ -50,7 +50,7 @@ DESIGN_BRANDING = {
     "organic": {"brand": "#47785b", "background": "#f5f7ef", "icon_start": "#79a985",
                 "icon_end": "#345a43", "icon_accent": "#d8a84e"},
 }
-ASSET_VERSION = "2.6.82"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
+ASSET_VERSION = "2.6.86"  # bump on every frontend release: busts the service-worker + browser cache for /static/app/*
 SEO_TITLE = "OFFLet | Digital Loyalty Rewards for Local Shops"
 SEO_DESCRIPTION = ("OFFLet helps local shops bring customers back with digital loyalty cards, QR-code rewards, "
                   "bookings and offers. Start a free trial with no app to install.")
