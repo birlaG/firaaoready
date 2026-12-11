@@ -740,9 +740,12 @@
     const biz = S.biz, done = () => FX.render(true);
     const silver = inp({ type: 'number', min: '0', value: biz.tier_silver_visits }), gold = inp({ type: 'number', min: '0', value: biz.tier_gold_visits }), sp = inp({ value: biz.silver_perk, maxlength: 120, ph: 'e.g. Free size upgrade' }), gp = inp({ value: biz.gold_perk, maxlength: 120, ph: 'e.g. Priority service' });
     const perkCard = (trig, label, hint) => h('div.card.stack', h('b', t(label)), perks[trig] ? h('p', '🎁 ' + perks[trig].title) : h('p.muted', t(hint)), h('button.btn.soft.sm', { onclick: () => perkEditor(trig, perks[trig], done) }, t(perks[trig] ? 'Edit' : 'Set up')));
+    const rewardTabs = h('div.reward-tabs', ...[
+      ['stamps', 'Stamp Card', '🏷'], ['coins', 'Coins', '🪙'], ['scratch', 'Scratch Cards', '🎟'], ['referrals', 'Referrals', '↗'], ['qr', 'Shop QR', '▦']
+    ].map(([key, label, icon]) => h('button', { type: 'button', 'aria-selected': String(section === key), onclick: () => key === 'qr' ? FX.go('shop') : FX.go('rewards/' + key) }, h('span', icon), h('b', t(label)))));
     const pageHead = (title, subtitle) => h('div.reward-subhead',
-      h('button.btn.ghost.sm', { onclick: () => FX.go('rewards') }, '← ' + t('Back to rewards')),
-      h('div', h('h1', t(title)), h('p.muted', t(subtitle))));
+      h('div', h('small', t('Rewards workspace')), h('h1', t(title)), h('p.muted', t(subtitle))),
+      rewardTabs);
     const rewardHistory = () => modal(t('Reward History'), h('div.stack.reward-history',
       h('p.small.muted', t('See how customers are progressing through your stamp rewards.')),
       act.rewards.length ? act.rewards.map(reward => h('div.card.stack.s',
@@ -767,8 +770,13 @@
       perks.referral ? ['Refer & Earn', t('Reward customers for inviting friends')] : null,
     ].filter(Boolean);
     const home = () => h('div.stack.l.rewards-home',
-      h('div.reward-home-head', h('div', h('h1', t('Rewards')), h('p.muted', t('Set up rewards for your customers'))),
+      h('div.reward-home-head', h('div', h('small', t('Rewards workspace')), h('h1', t('Rewards')), h('p.muted', t('Set up, monitor and improve customer rewards from one place'))),
         h('button.btn.ghost.sm.reward-history-btn', { onclick: rewardHistory }, '◷ ' + t('Reward History'))),
+      h('div.reward-kpis',
+        kpi('Active stamp programs', biz.programs.filter(p => p.active).length),
+        kpi('Coins issued, 30 days', coins.stats?.issued_30d || 0),
+        kpi('Rewards available', act.rewards.reduce((sum, r) => sum + (r.stats?.available || 0), 0)),
+        kpi('Scratch cards', scratch.active ? t('Active') : t('Paused'))),
       h('div.rewards-grid', tiles.map(([title, subtitle, icon, key, status]) =>
         h('button.reward-tile', { type: 'button', onclick: () => key === 'qr' ? FX.go('shop') : FX.go('rewards/' + key) },
           h('span.reward-tile-icon.' + key, { 'aria-hidden': 'true' }, icon),

@@ -860,7 +860,11 @@ dialog{border-radius:24px}
 .demo-card{--shop-ink:var(--brand-d);color:var(--brand-d)}.demo-card .stamps{color:var(--brand)}
 
 /* Rewards hub and focused setup screens */
-.rewards-home,.reward-detail{max-width:760px;margin:0 auto}
+.rewards-home,.reward-detail,.app-screen--owner{max-width:980px;margin:0 auto}
+.app-screen--owner{width:100%}
+.app-screen--owner>.hd,.app-screen--owner>h1{margin-bottom:2px}
+.app-screen--owner .card,.app-screen--owner .section{scroll-margin-top:18px}
+.app-screen--owner .btn{border-radius:8px}
 .reward-home-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
 .reward-home-head p{margin-top:5px}
 .reward-history-btn{flex:none}
@@ -891,6 +895,15 @@ dialog{border-radius:24px}
 .reward-preview-head>div{display:grid;gap:3px}
 .reward-preview-head>div>small{font-size:calc(12px * var(--font-scale, .8));font-weight:700;color:var(--brand)}
 .reward-preview-head>div>b{font-family:var(--f-d);font-size:calc(17px * var(--font-scale, .8))}
+.reward-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.reward-kpis .kpi{min-height:92px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:none}
+.reward-kpis .kpi .v{font-size:calc(21px * var(--font-scale, .8))}
+.reward-kpis .kpi .l{font-size:calc(11px * var(--font-scale, .8));line-height:1.35}
+.reward-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;width:100%;padding:4px;border:1px solid var(--line);border-radius:12px;background:#f7f8f7}
+.reward-tabs button{display:grid;grid-template-columns:auto 1fr;align-items:center;justify-content:center;gap:6px;min-height:42px;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink2);font-size:12px;text-align:left}
+.reward-tabs button[aria-selected=true]{background:#fff;color:var(--ink);box-shadow:0 2px 8px #17171c12}
+.reward-tabs button span{font-size:17px}
+.reward-tabs button b{font-size:12px}
 .reward-preview-items{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
 .reward-preview-item{display:grid;gap:3px;padding:11px;border:1px solid var(--line);border-radius:13px;background:#fff}
 .reward-preview-item>span{font-size:calc(13px * var(--font-scale, .8));font-weight:700}
@@ -906,7 +919,8 @@ dialog{border-radius:24px}
 .reward-history .kpi{padding:10px}
 .reward-history .kpi .v{font-size:calc(18px * var(--font-scale, .8))}
 .reward-history .kpi .l{font-size:calc(10px * var(--font-scale, .8))}
-@media(min-width:861px){.rewards-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.reward-tile{min-height:174px}}
+@media(min-width:861px){.rewards-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.reward-tile{min-height:174px}}
+@media(max-width:860px){.reward-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){
   .coin-reward-row,.coin-redemption-row{flex-wrap:wrap}
   .coin-reward-actions{width:100%;justify-content:flex-start}
@@ -918,6 +932,10 @@ dialog{border-radius:24px}
   .reward-more-grid{grid-template-columns:1fr}
   .reward-preview-items{grid-template-columns:1fr 1fr}
   .reward-actions{display:grid;grid-template-columns:1fr}
+  .reward-kpis{gap:8px}
+  .reward-kpis .kpi{min-height:82px;padding:11px}
+  .reward-tabs{grid-template-columns:repeat(5,minmax(78px,1fr));width:100%;overflow-x:auto;scrollbar-width:none}
+  .reward-tabs button{grid-template-columns:1fr;justify-items:center;text-align:center}
 }
 @media(max-width:560px){
   .rewards-grid{gap:10px}

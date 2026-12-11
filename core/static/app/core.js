@@ -648,7 +648,8 @@
     staff: [['', 'Queue', 'check'], ['bookings', 'Bookings', 'cal'], ['counter', 'Counter code', 'scan'], ['account', 'Account', 'user']],
     vendor: [['', 'Dashboard', 'home'], ['kit', 'Marketing kit', 'mega'], ['statements', 'Earnings', 'card'], ['account', 'Account', 'user']],
     owner: [['', 'Today', 'home'], ['customers', 'Customers', 'users'], ['rewards', 'Rewards', 'gift'], ['campaigns', 'Offers', 'mega'],
-      ['bookings', 'Bookings', 'cal'], ['spin', 'Spin & Win', 'pie'], ['chai', 'Chai Invites', 'shop'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card'], ['account', 'Account', 'user']]
+      ['bookings', 'Bookings', 'cal'], ['insights', 'Insights', 'chart'], ['shop', 'My shop', 'shop'], ['account', 'Account', 'user'],
+      ['spin', 'Spin & Win', 'pie'], ['chai', 'Chai Invites', 'shop'], ['refer', 'Refer & Earn', 'gift'], ['billing', 'Billing', 'card']]
   };
   function navItems() {
     let items = NAV[S.role] || [];
@@ -891,7 +892,7 @@
       if (newNotifications.length) FX.activityToast(newNotifications);
       if (grew) {
         toast(t(newRedemption ? 'A customer requested to redeem a reward.' : 'A customer is waiting for approval.'));
-        if (curPath() === '') FX.render(true);
+        if (curPath() === '' && document.activeElement === document.body) FX.render(true);
       }
     } catch (e) { /* offline: try next tick */ }
   }
@@ -901,10 +902,16 @@
   FX.render = async function (keepScroll) {
     const view = $('#view'); if (!view) return;
     const y = window.scrollY, tk = ++S.nav;
+    const activeRoute = curPath();
     const parts = location.hash.replace(/^#\/?/, '').split('/'), seg = parts[0] || '', args = parts.slice(1);
     drawNav();
-    view.setAttribute('aria-busy', 'true');
-    view.replaceChildren(FX.skel());
+    if (keepScroll && S.role === 'owner' && view.firstElementChild) {
+      view.setAttribute('aria-busy', 'true');
+      view.firstElementChild.setAttribute('aria-busy', 'true');
+    } else {
+      view.setAttribute('aria-busy', 'true');
+      view.replaceChildren(FX.skel());
+    }
     let node;
     try {
       let fn = (FX.routes[S.role] || {})[seg];
